@@ -1,6 +1,6 @@
 {
-  "name": "ReportCraft AI",
-  "description": "Cross-sector report generation platform converting HTML, XLSX, CSV, and DOCX sources into verified metrics, evidence-grounded bilingual insights, and native editable PowerPoint and PDF presentations.",
+  "name": "Al-Furqan Full School Management System",
+  "description": "Giddu-Gala Hifzii Qur’aanaa Al-Furqaan (Chiro, West Hararghe, Oromia) — Integrated Trilingual Full School & Markaz Management System for Students, Halaqahs, Hifz, Attendance, Exams, Staff, Tuition, Sponsorship, Admissions, Library, Certificates, and Reports.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

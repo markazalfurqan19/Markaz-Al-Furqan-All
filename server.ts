@@ -1,19 +1,36 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import express, { NextFunction, Request, Response } from 'express';
-import { createServer as createViteServer } from 'vite';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import { createApiRouter } from './server/routes.ts';
 
 export async function createApp() {
   const app = express();
-  app.use(express.json({ limit: '10mb' }));
+  app.disable('x-powered-by');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    next();
+  });
+  app.use(express.json({ limit: '15mb' }));
 
   app.use('/api/v1', createApiRouter());
 
   app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const errObj = err as { type?: string; status?: number; message?: string } | undefined;
+    if (errObj?.type === 'entity.too.large' || errObj?.status === 413) {
+      res.status(413).json({
+        error: 'Request payload exceeds the 15 MB JSON limit (max 10 MB uploaded file).',
+      });
+      return;
+    }
     const message = err instanceof Error ? err.message : 'Internal Server Error';
-    res.status(500).json({ error: message });
+    res.status(errObj?.status && errObj.status >= 400 && errObj.status < 600 ? errObj.status : 500).json({
+      error: message,
+    });
   });
 
   return app;
@@ -33,13 +50,23 @@ async function startServer() {
   const httpServer = http.createServer(app);
   const port = resolveServerPort();
 
-  if (process.env.NODE_ENV === 'production') {
-    const distDir = path.resolve(process.cwd(), 'dist');
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const hasDistBuild = fs.existsSync(path.join(distDir, 'index.html'));
+  const isRunningViaTsx = process.execArgv.some((arg) => arg.includes('tsx'));
+  const isDevLifecycle =
+    process.env.npm_lifecycle_event === 'dev' || isRunningViaTsx;
+  const serveProductionStatic =
+    process.env.NODE_ENV === 'production' ||
+    process.env.npm_lifecycle_event === 'start' ||
+    (hasDistBuild && !isDevLifecycle);
+
+  if (serveProductionStatic) {
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const enableHmr = process.env.ENABLE_HMR === 'true' && process.env.DISABLE_HMR !== 'true';
     if (!enableHmr) {
       process.env.DISABLE_HMR = 'true';

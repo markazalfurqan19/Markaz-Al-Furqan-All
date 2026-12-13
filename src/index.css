@@ -1,33 +1,89 @@
 @import "tailwindcss";
 
+@theme {
+  --color-paper-bg: #F8FAFC;
+  --color-paper-card: #FFFFFF;
+  --color-paper-border: #E2E8F0;
+  --color-paper-ink: #0F172A;
+  --color-paper-muted: #475569;
+  --color-paper-green: #059669;
+  --color-paper-green-hover: #047857;
+  --color-paper-mint: #ECFDF5;
+  --color-paper-amber: #F59E0B;
+  --color-paper-amber-ink: #92400E;
+  --color-paper-amber-soft: #FEF3C7;
+  --color-paper-sand: #F1F5F9;
+  --color-navy-900: #0B192C;
+  --color-navy-800: #122642;
+  --color-navy-700: #1A365D;
+}
+
 @layer base {
   :root {
-    --markaz-green: #145A32;
-    --markaz-green-deep: #0B3D2E;
-    --markaz-green-tint: #EAF3ED;
-    --markaz-gold: #C49A45;
-    --markaz-gold-light: #F7F0DF;
-    --markaz-canvas: #F3F7F4;
-    --markaz-ink: #0E2419;
-    --markaz-muted: #4A6355;
-    --markaz-border: #D6E3DA;
+    --markaz-navy: #0B192C;
+    --markaz-navy-mid: #122642;
+    --markaz-navy-light: #1A365D;
+    --markaz-green: #059669;
+    --markaz-green-deep: #0B192C;
+    --markaz-green-tint: #ECFDF5;
+    --markaz-gold: #FBBF24;
+    --markaz-gold-light: #FEF3C7;
+    --markaz-canvas: #F8FAFC;
+    --markaz-ink: #0F172A;
+    --markaz-muted: #475569;
+    --markaz-border: #E2E8F0;
+
+    --paper-bg: #F8FAFC;
+    --paper-card: #FFFFFF;
+    --paper-border: #E2E8F0;
+    --paper-ink: #0F172A;
+    --paper-muted: #475569;
+    --paper-green: #059669;
+    --paper-green-hover: #047857;
+    --paper-mint: #ECFDF5;
+    --paper-amber: #F59E0B;
+    --paper-amber-ink: #92400E;
+    --paper-amber-soft: #FEF3C7;
+    --paper-sand: #F1F5F9;
   }
 
   html {
     font-family: 'Noto Sans', 'Plus Jakarta Sans', system-ui, sans-serif;
+    scroll-behavior: smooth;
+    background-color: #F8FAFC;
+    color: #0F172A;
   }
 
   html[dir="rtl"] {
     font-family: 'Noto Naskh Arabic', 'Noto Sans', serif;
   }
+
+  h1, h2, h3, h4 {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans', system-ui, sans-serif;
+    letter-spacing: -0.015em;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid rgba(11, 25, 44, 0.5);
+    outline-offset: 1px;
+  }
 }
 
 .font-display {
   font-family: 'Plus Jakarta Sans', 'Noto Sans', system-ui, sans-serif;
+  letter-spacing: -0.015em;
 }
 
 .font-arabic {
   font-family: 'Noto Naskh Arabic', serif;
+}
+
+.font-serif-academic {
+  font-family: 'Noto Serif', Georgia, Cambria, 'Times New Roman', Times, serif;
 }
 
 .font-mono-tabular {
@@ -39,25 +95,79 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle Islamic octagonal lattice header pattern — strictly restrained */
+/* Deep Navy geometric lattice header pattern with subtle Amber Gold accents */
 .islamic-lattice-bg {
-  background-color: #0B3D2E;
-  background-image: radial-gradient(rgba(196, 154, 69, 0.14) 1px, transparent 1px),
-    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-color: #0B192C;
+  background-image: radial-gradient(rgba(251, 191, 36, 0.16) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
   background-size: 24px 24px;
   background-position: 0 0, 12px 12px;
 }
 
+.print-only {
+  display: none;
+}
+
 @media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm 18mm 12mm;
+  }
+
   .no-print {
     display: none !important;
   }
+
+  .print-only {
+    display: block !important;
+  }
+
   body {
     background: #FFFFFF !important;
-    color: #0E2419 !important;
+    color: #0B192C !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
+
   .print-container {
     box-shadow: none !important;
-    border: 1px solid #C49A45 !important;
+    border: 1px solid #FBBF24 !important;
+    background: #FFFFFF !important;
+  }
+
+  .print-school-header {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 2px solid #0B192C;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .print-school-footer {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1.5px solid #FBBF24;
+    padding-top: 8px;
+    margin-top: 18px;
+    font-size: 10px;
+    color: #475569;
+    page-break-inside: avoid;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  thead {
+    display: table-header-group;
   }
 }

@@ -14,12 +14,12 @@ export const MarkazCrest: React.FC<{ size?: number; className?: string; alt?: st
   alt = 'Al-Furqaan Qur’an Memorization Center Logo',
 }) => (
   <img
-    src="/markaz-logo.svg"
+    src="/assets/aistudio/loog_6003b99d.jpg"
     width={size}
     height={size}
     alt={alt}
     style={{ width: size, height: size }}
-    className={`rounded-full object-cover bg-white ring-2 ring-[#C49A45]/60 shrink-0 ${className}`}
+    className={`rounded-full object-cover bg-white ring-2 ring-[#C49A45]/75 shrink-0 ${className}`}
   />
 );
 
@@ -102,3 +102,46 @@ export const OfflineIndicator: React.FC<{ lang: MarkazLanguage }> = ({ lang }) =
     </div>
   );
 };
+
+export const PrintSchoolHeader: React.FC<{
+  lang: MarkazLanguage;
+  documentTitle: string;
+  subtitle?: string;
+}> = ({ lang, documentTitle, subtitle }) => (
+  <div className="print-only print-school-header">
+    <div className="flex items-center gap-3">
+      <MarkazCrest size={56} />
+      <div>
+        <p className="font-arabic text-sm font-bold text-[#145A32]" dir="rtl">
+          {t(lang, 'brandArabic')}
+        </p>
+        <h2 className="font-display text-sm font-extrabold text-[#0B3D2E]">
+          {t(lang, 'brandMain')}
+        </h2>
+        <p className="text-[11px] text-[#4A6355]">
+          {t(lang, 'brandLocation')} • markazalfurqan19@gmail.com
+        </p>
+      </div>
+    </div>
+    <div className="text-right">
+      <p className="text-xs font-bold text-[#0B3D2E]">{documentTitle}</p>
+      {subtitle && <p className="font-mono-tabular text-[10px] text-[#4A6355]">{subtitle}</p>}
+      <p className="font-mono-tabular text-[10px] text-[#4A6355]">
+        Printed: {new Date().toISOString().slice(0, 10)}
+      </p>
+    </div>
+  </div>
+);
+
+export const PrintSchoolFooter: React.FC<{ lang: MarkazLanguage }> = ({ lang }) => (
+  <div className="print-only print-school-footer">
+    <div className="flex items-center gap-2">
+      <MarkazCrest size={24} />
+      <span className="font-semibold text-[#0B3D2E]">{t(lang, 'brandMain')}</span>
+    </div>
+    <span>
+      Chiro, West Hararghe, Oromia, Ethiopia • Email: markazalfurqan19@gmail.com
+    </span>
+    <span className="font-mono-tabular">Official Markaz Record</span>
+  </div>
+);

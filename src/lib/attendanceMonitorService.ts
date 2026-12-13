@@ -10,6 +10,7 @@ import {
 } from '../shared/types.ts';
 import { db, handleFirestoreError, OperationType } from './firebase.ts';
 import { logAuditEvent } from './markazDb.ts';
+import { syncAttendanceAlertToSql } from './sqlSync.ts';
 
 export interface ConsecutiveAbsenceAlert {
   alertKey: string;
@@ -402,6 +403,14 @@ export function useAbsenceAlertBackgroundService(params: {
               deliveryStatus: 'sent',
               consentVerified: true,
               createdAt: now,
+            });
+            void syncAttendanceAlertToSql({
+              alertKey: alert.alertKey,
+              studentFirestoreId: alert.studentId,
+              studentName: alert.studentName,
+              halaqahId: alert.halaqahId,
+              streakDates: alert.dates.join(', '),
+              alertDate: alert.endDate,
             });
             await logAuditEvent({
               actorRole: userProfile.role,

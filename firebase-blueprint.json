@@ -18,9 +18,11 @@
             "muallim",
             "examiner",
             "accountant",
-            "kafalat_officer",
+            "sponsorship_officer",
             "librarian",
             "guardian",
+            "student",
+            "support_operator",
             "auditor"
           ]
         },
@@ -29,6 +31,26 @@
         "linkedStudentIds": { "type": "array", "items": { "type": "string" } },
         "preferredLanguage": { "type": "string", "enum": ["om", "ar", "en"] },
         "active": { "type": "boolean" },
+        "requestedRole": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "director",
+            "registrar",
+            "muallim",
+            "examiner",
+            "accountant",
+            "sponsorship_officer",
+            "librarian",
+            "guardian",
+            "student",
+            "support_operator",
+            "auditor"
+          ]
+        },
+        "roleRequestStatus": { "type": "string", "enum": ["none", "pending", "approved", "rejected"] },
+        "roleRequestedAt": { "type": "string" },
+        "roleAssignedByAdmin": { "type": "boolean" },
         "createdAt": { "type": "string" },
         "updatedAt": { "type": "string" }
       },
@@ -39,7 +61,7 @@
       "description": "Registered Markaz student with unique AFQ-YYYY-NNNNNN code, Hifz tracking, guardian link, and status lifecycle.",
       "type": "object",
       "properties": {
-        "code": { "type": "string", "pattern": "^AFQ-[0-9]{4}-[0-9]{6}$" },
+        "code": { "type": "string", "pattern": "^[A-Z]{2,6}-[0-9]{4}-[0-9]{4,6}$" },
         "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
         "dob": { "type": "string", "maxLength": 20 },
         "age": { "type": "number", "minimum": 3, "maximum": 90 },
@@ -54,11 +76,24 @@
         "halaqahId": { "type": "string", "maxLength": 80 },
         "halaqahGroup": { "type": "string", "maxLength": 80 },
         "status": { "type": "string", "enum": ["active", "pending", "suspended", "withdrawn", "graduated", "archived"] },
-        "kafalatEligible": { "type": "boolean" },
+        "sponsorshipEligible": { "type": "boolean" },
         "sponsorId": { "type": "string", "maxLength": 80 },
         "enrollmentDate": { "type": "string", "maxLength": 32 },
+        "expectedCompletionDate": { "type": "string", "maxLength": 20 },
         "admissionSource": { "type": "string", "maxLength": 64 },
         "notes": { "type": "string", "maxLength": 1000 },
+        "externalStudentId": { "type": "string", "maxLength": 64 },
+        "branchCode": { "type": "string", "maxLength": 120 },
+        "branchCodes": { "type": "array", "items": { "type": "string", "maxLength": 20 } },
+        "branchNames": { "type": "array", "items": { "type": "string", "maxLength": 120 } },
+        "sagantaaBarnootaa": { "type": "array", "items": { "type": "string", "maxLength": 80 } },
+        "program": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "levelOrGrade": { "type": "string", "maxLength": 60 },
+        "semester": { "type": "string", "maxLength": 40 },
+        "renewalDate": { "type": "string", "maxLength": 32 },
+        "studyCondition": { "type": "string", "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 760000 },
         "institutionId": { "type": "string", "maxLength": 64 },
         "createdBy": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string" },
@@ -99,6 +134,17 @@
         "contractType": { "type": "string", "enum": ["full_time", "part_time", "volunteer"] },
         "assignedHalaqahIds": { "type": "array", "items": { "type": "string" } },
         "joinDate": { "type": "string", "maxLength": 32 },
+        "branchCode": { "type": "string", "maxLength": 120 },
+        "branchCodes": { "type": "array", "items": { "type": "string", "maxLength": 20 } },
+        "mergedStaffCodes": { "type": "string", "maxLength": 64 },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "teachingSubjects": { "type": "string", "maxLength": 200 },
+        "levelOrRank": { "type": "string", "maxLength": 60 },
+        "assignmentDate": { "type": "string", "maxLength": 32 },
+        "attendancePct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "evaluationScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "photoUrl": { "type": "string", "maxLength": 760000 },
         "active": { "type": "boolean" }
       },
       "required": ["staffCode", "fullName", "role", "employmentStatus"]
@@ -133,13 +179,39 @@
         "halaqahId": { "type": "string", "maxLength": 80 },
         "date": { "type": "string", "maxLength": 20 },
         "session": { "type": "string", "enum": ["fajr", "morning", "afternoon", "maghrib", "full_day"] },
-        "status": { "type": "string", "enum": ["Present", "Absent", "Late", "Excused"] },
+        "status": { "type": "string", "enum": ["Present", "Absent", "Late", "Excused", "Left Early"] },
         "reason": { "type": "string", "maxLength": 300 },
         "qrVerified": { "type": "boolean" },
+        "sessionToken": { "type": "string", "maxLength": 160 },
+        "externalRecordId": { "type": "string", "maxLength": 64 },
+        "branchCode": { "type": "string", "maxLength": 40 },
+        "subjectName": { "type": "string", "maxLength": 120 },
+        "signInTime": { "type": "string", "maxLength": 20 },
+        "signOutTime": { "type": "string", "maxLength": 20 },
+        "staffRole": { "type": "string", "maxLength": 40 },
         "recordedBy": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string" }
       },
       "required": ["recordType", "targetId", "targetName", "date", "session", "status", "recordedBy"]
+    },
+    "AttendanceSession": {
+      "title": "AttendanceSession",
+      "description": "Unique daily session QR token for automated camera check-in.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "minLength": 12, "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 20 },
+        "session": { "type": "string", "enum": ["fajr", "morning", "afternoon", "maghrib", "full_day"] },
+        "recordType": { "type": "string", "enum": ["student", "staff"] },
+        "halaqahId": { "type": "string", "maxLength": 80 },
+        "halaqahName": { "type": "string", "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "expiresAt": { "type": "string" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["token", "date", "session", "recordType", "active", "createdBy"]
     },
     "HifzLog": {
       "title": "HifzLog",
@@ -165,6 +237,27 @@
       },
       "required": ["studentId", "studentName", "date", "sabaqRange", "sabqiJuz", "manzilJuz", "grade", "muallimId"]
     },
+    "HifzGoal": {
+      "title": "HifzGoal",
+      "description": "Daily Surah and Ayah memorization goal set for a student.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentCode": { "type": "string", "maxLength": 40 },
+        "halaqahId": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 20 },
+        "targetSurah": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetAyahFrom": { "type": "number", "minimum": 1, "maximum": 300 },
+        "targetAyahTo": { "type": "number", "minimum": 1, "maximum": 300 },
+        "targetPages": { "type": "number", "minimum": 0, "maximum": 40 },
+        "status": { "type": "string", "enum": ["active", "achieved"] },
+        "setBy": { "type": "string", "maxLength": 128 },
+        "setByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["studentId", "studentName", "date", "targetSurah", "targetAyahFrom", "targetAyahTo", "status", "setBy"]
+    },
     "ExamRecord": {
       "title": "ExamRecord",
       "description": "Quran oral, Tajweed, revision, or Islamic studies assessment with moderation.",
@@ -183,6 +276,12 @@
         "examinerName": { "type": "string", "maxLength": 120 },
         "approvalStatus": { "type": "string", "enum": ["scheduled", "marked", "approved", "published"] },
         "comments": { "type": "string", "maxLength": 500 },
+        "externalExamId": { "type": "string", "maxLength": 64 },
+        "branchCode": { "type": "string", "maxLength": 40 },
+        "subjectId": { "type": "string", "maxLength": 80 },
+        "semester": { "type": "string", "maxLength": 40 },
+        "percentage": { "type": "number", "minimum": 0, "maximum": 100 },
+        "teacherId": { "type": "string", "maxLength": 80 },
         "createdAt": { "type": "string" }
       },
       "required": ["studentId", "studentName", "examDate", "examType", "juzTested", "totalScore", "grade", "examinerId", "approvalStatus"]
@@ -224,13 +323,13 @@
       "description": "Immutable sequential tuition receipt with void/reversal workflow.",
       "type": "object",
       "properties": {
-        "receiptNo": { "type": "string", "pattern": "^AFQ-RCP-[0-9]{4}-[0-9]{6}$" },
+        "receiptNo": { "type": "string", "pattern": "^[A-Z]{2,6}-RCP-([0-9]{4}-)?[0-9]{4,6}$" },
         "invoiceId": { "type": "string", "maxLength": 128 },
         "studentId": { "type": "string", "maxLength": 128 },
         "studentName": { "type": "string", "maxLength": 120 },
         "payerName": { "type": "string", "maxLength": 120 },
         "amountETB": { "type": "number", "minimum": 1 },
-        "method": { "type": "string", "enum": ["cash", "bank", "mobile"] },
+        "method": { "type": "string", "enum": ["cash", "bank", "mobile", "chapa", "telebirr", "stripe", "paypal"] },
         "transactionDate": { "type": "string", "maxLength": 32 },
         "recordedBy": { "type": "string", "maxLength": 128 },
         "reversalStatus": { "type": "string", "enum": ["active", "reversed"] },
@@ -242,7 +341,7 @@
     },
     "Sponsor": {
       "title": "Sponsor",
-      "description": "Kafalat sponsor record matched to an eligible student without double-allocation.",
+      "description": "Sponsorship sponsor record matched to an eligible student without double-allocation.",
       "type": "object",
       "properties": {
         "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
@@ -338,6 +437,7 @@
         "address": { "type": "string", "maxLength": 200 },
         "track": { "type": "string", "enum": ["full_hifz", "part_time_hifz", "nazirah_tajweed", "islamic_studies"] },
         "priorHifzJuz": { "type": "number", "minimum": 0, "maximum": 30 },
+        "photoUrl": { "type": "string", "maxLength": 760000 },
         "consentAccepted": { "type": "boolean" },
         "status": { "type": "string", "enum": ["submitted", "under_review", "accepted", "waitlisted", "rejected", "enrolled"] },
         "reviewNotes": { "type": "string", "maxLength": 500 },
@@ -448,10 +548,445 @@
         "defaultLanguage": { "type": "string", "enum": ["om", "ar", "en"] },
         "hijriDisplayEnabled": { "type": "boolean" },
         "activeAcademicYear": { "type": "string", "maxLength": 32 },
+        "dashboardNotice": { "type": "string", "maxLength": 500 },
         "updatedAt": { "type": "string" },
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["institutionNameOm", "defaultLanguage"]
+    },
+    "AssetItem": {
+      "title": "AssetItem",
+      "description": "School physical asset and inventory record with sequential AFQ-AST code and ETB valuation.",
+      "type": "object",
+      "properties": {
+        "assetCode": { "type": "string", "pattern": "^AFQ-AST-[0-9]{4}-[0-9]{6}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["furniture", "electronics", "mushaf_books", "audio_visual", "facility", "stationery", "other"] },
+        "branchOrLocation": { "type": "string", "maxLength": 120 },
+        "custodianName": { "type": "string", "maxLength": 120 },
+        "serialNumber": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "number", "minimum": 0 },
+        "unitValueETB": { "type": "number", "minimum": 0 },
+        "totalValueETB": { "type": "number", "minimum": 0 },
+        "condition": { "type": "string", "enum": ["new", "good", "fair", "needs_repair", "damaged"] },
+        "status": { "type": "string", "enum": ["in_use", "available", "maintenance", "retired"] },
+        "acquiredDate": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["assetCode", "name", "category", "quantity", "unitValueETB", "totalValueETB", "condition", "status"]
+    },
+    "GeneralProfile": {
+      "title": "GeneralProfile",
+      "description": "Editable institutional showcase profile with delivery modes, programs, branches, teachers, announcements, and social links.",
+      "type": "object",
+      "properties": {
+        "headlineOm": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "headlineAr": { "type": "string", "maxLength": 200 },
+        "headlineEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "overviewMessage": { "type": "string", "maxLength": 2000 },
+        "primaryContactPhone": { "type": "string", "maxLength": 40 },
+        "primaryHandle": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["headlineOm", "headlineEn"]
+    },
+    "PortalPhoto": {
+      "title": "PortalPhoto",
+      "description": "Public gallery photograph published on the General Profile & Public Portal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "maxLength": 80 },
+        "photoUrl": { "type": "string", "minLength": 10, "maxLength": 450000 },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "uploadedAt": { "type": "string" }
+      },
+      "required": ["title", "photoUrl", "uploadedBy"]
+    },
+    "CourseMaterial": {
+      "title": "CourseMaterial",
+      "description": "Course material resource (PPT, Word, PDF, Book) shared for Al-Furqaan Academy & Halaqah courses.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "courseName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "programCategory": { "type": "string", "maxLength": 100 },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "deliveryMode": { "type": "string", "maxLength": 60 },
+        "materialType": { "type": "string", "enum": ["ppt", "word", "pdf", "book"] },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileUrl": { "type": "string", "maxLength": 500 },
+        "fileDataUrl": { "type": "string", "maxLength": 700000 },
+        "fileSizeLabel": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 600 },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["title", "courseName", "materialType", "fileName", "uploadedBy"]
+    },
+    "StudentDocument": {
+      "title": "StudentDocument",
+      "description": "Student A4 document image upload (Certificate, Transcript, Student ID, or Other).",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentCode": { "type": "string", "maxLength": 40 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "documentType": { "type": "string", "enum": ["certificate", "transcript", "id_card", "other"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "imageDataUrl": { "type": "string", "minLength": 10, "maxLength": 700000 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "uploadedAt": { "type": "string" }
+      },
+      "required": ["studentId", "documentType", "title", "imageDataUrl", "uploadedBy"]
+    },
+    "QuestionBank": {
+      "title": "QuestionBank",
+      "description": "Organized bilingual question bank repository by subject and track.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleOm": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "track": { "type": "string", "maxLength": 60 },
+        "defaultLanguage": { "type": "string", "enum": ["om", "ar", "en"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["titleEn", "subject", "createdBy"]
+    },
+    "ExamQuestion": {
+      "title": "ExamQuestion",
+      "description": "Client-safe bilingual question stem and choices without private answer keys.",
+      "type": "object",
+      "properties": {
+        "bankId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["mcq", "true_false", "multi_select", "numeric", "short", "long", "oral", "file"] },
+        "version": { "type": "number", "minimum": 1 },
+        "status": { "type": "string", "enum": ["draft", "reviewed", "approved", "retired"] },
+        "difficulty": { "type": "string", "enum": ["foundation", "intermediate", "advanced"] },
+        "promptEn": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "promptOm": { "type": "string", "maxLength": 4000 },
+        "maxMarks": { "type": "number", "minimum": 0 },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["bankId", "type", "status", "promptEn", "maxMarks"]
+    },
+    "ExamQuestionKey": {
+      "title": "ExamQuestionKey",
+      "description": "Strictly isolated staff-only answer key and marker guidance.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "correctOptionId": { "type": "string", "maxLength": 80 },
+        "correctOptionIds": { "type": "array", "items": { "type": "string" } },
+        "numericTarget": { "type": "number" },
+        "numericTolerance": { "type": "number", "minimum": 0 },
+        "markerGuidanceEn": { "type": "string", "maxLength": 2000 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["questionId"]
+    },
+    "ExamBlueprint": {
+      "title": "ExamBlueprint",
+      "description": "Versioned exam paper assembly blueprint with lifecycle status.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleOm": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "open", "closed", "marked", "released"] },
+        "version": { "type": "number", "minimum": 1 },
+        "timeLimitMinutes": { "type": "number", "minimum": 5 },
+        "offlineEnabled": { "type": "boolean" },
+        "randomizeOrder": { "type": "boolean" },
+        "antiCheatingEnabled": { "type": "boolean" },
+        "totalMarks": { "type": "number", "minimum": 0 },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["titleEn", "status", "version", "totalMarks"]
+    },
+    "ExamProjection": {
+      "title": "ExamProjection",
+      "description": "Client-safe published exam snapshot stripped of answer keys.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "examVersion": { "type": "number", "minimum": 1 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "antiCheatingEnabled": { "type": "boolean" },
+        "questions": { "type": "array", "items": { "type": "object" } },
+        "totalMarks": { "type": "number", "minimum": 0 }
+      },
+      "required": ["examId", "examVersion", "titleEn", "questions", "totalMarks"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Online or signed-offline student exam attempt with grading and Hifzi/Tajwiid rubric evaluation.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["online", "offline"] },
+        "status": { "type": "string", "enum": ["in_progress", "submitted", "synced", "needs_review", "marked"] },
+        "totalMarks": { "type": "number", "minimum": 0 },
+        "maximumMarks": { "type": "number", "minimum": 0 },
+        "eventChainHeadHash": { "type": "string", "maxLength": 128 },
+        "focusEventsCount": { "type": "number", "minimum": 0 },
+        "focusViolationLogs": { "type": "array", "items": { "type": "object" } }
+      },
+      "required": ["examId", "studentId", "mode", "status"]
+    },
+    "ExamRubric": {
+      "title": "ExamRubric",
+      "description": "Configurable Hifzi & Tajwiid recitation marking rubric.",
+      "type": "object",
+      "properties": {
+        "nameEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "nameOm": { "type": "string", "maxLength": 200 },
+        "criteria": { "type": "array", "items": { "type": "object" } },
+        "requireSecondReviewThreshold": { "type": "number", "minimum": 0, "maximum": 100 }
+      },
+      "required": ["nameEn", "criteria"]
+    },
+    "ExamMarkRevision": {
+      "title": "ExamMarkRevision",
+      "description": "Immutable append-only audit trail for post-marking exam score adjustments.",
+      "type": "object",
+      "properties": {
+        "attemptId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "previousTotalMarks": { "type": "number" },
+        "newTotalMarks": { "type": "number" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["attemptId", "reason", "actorUid", "timestamp"]
+    },
+    "ReleasedExamReport": {
+      "title": "ReleasedExamReport",
+      "description": "Immutable official exam result snapshot with verification code and hash.",
+      "type": "object",
+      "properties": {
+        "attemptId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "totalMarks": { "type": "number", "minimum": 0 },
+        "verificationCode": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "snapshotHash": { "type": "string", "maxLength": 128 },
+        "released": { "type": "boolean" },
+        "releasedAt": { "type": "string" }
+      },
+      "required": ["attemptId", "studentId", "verificationCode", "released"]
+    },
+    "ExamExportJob": {
+      "title": "ExamExportJob",
+      "description": "Scoped examination PDF/XLSX export job ledger.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "maxLength": 128 },
+        "format": { "type": "string", "enum": ["pdf", "xlsx"] },
+        "verificationCode": { "type": "string", "maxLength": 64 },
+        "requestedByUid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string" }
+      },
+      "required": ["format", "requestedByUid", "status"]
+    },
+    "ExamShareToken": {
+      "title": "ExamShareToken",
+      "description": "Short-lived student-specific secure examination token for deep-link exam initialization.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "examId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "examVersion": { "type": "number", "minimum": 1 },
+        "examTitle": { "type": "string", "maxLength": 200 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentCode": { "type": "string", "maxLength": 64 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "expiresAt": { "type": "string" },
+        "used": { "type": "boolean" },
+        "revoked": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["token", "examId", "studentId", "studentName", "expiresAt", "used", "revoked"]
+    },
+    "ArchivedReport": {
+      "title": "ArchivedReport",
+      "description": "Automated permanent archive of generated student certificates, transcripts, and dashboard metric snapshots with verification linkage.",
+      "type": "object",
+      "properties": {
+        "archiveCode": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "reportType": { "type": "string", "enum": ["certificate", "transcript", "dashboard_snapshot"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentCode": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "halaqahId": { "type": "string", "maxLength": 128 },
+        "halaqahGroup": { "type": "string", "maxLength": 120 },
+        "verificationToken": { "type": "string", "minLength": 12, "maxLength": 64 },
+        "verificationUrl": { "type": "string", "minLength": 10, "maxLength": 400 },
+        "issuedAt": { "type": "string", "maxLength": 40 },
+        "generatedAt": { "type": "string", "maxLength": 40 },
+        "generatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "generatedByName": { "type": "string", "maxLength": 140 },
+        "generatedByRole": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "fileName": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "pdfDataUrl": { "type": "string", "maxLength": 550000 }
+      },
+      "required": ["archiveCode", "reportType", "title", "studentId", "studentName", "verificationToken", "generatedAt", "generatedByUid", "status", "fileName"]
+    },
+    "BranchDepartment": {
+      "title": "BranchDepartment",
+      "description": "Al-Furqaan branch / department configuration (Dameelee) with program type and capacity limits.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "programType": { "type": "string", "maxLength": 80 },
+        "semesterOrYear": { "type": "string", "maxLength": 60 },
+        "studentLimit": { "type": "number", "minimum": 0 },
+        "teacherLimit": { "type": "number", "minimum": 0 },
+        "status": { "type": "string", "enum": ["active", "inactive", "archived"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["code", "name", "studentLimit", "teacherLimit", "status"]
+    },
+    "SubjectCourse": {
+      "title": "SubjectCourse",
+      "description": "Subject / course curriculum specification (Barnoota) linked to branch and teacher.",
+      "type": "object",
+      "properties": {
+        "subjectCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "branchCode": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "semester": { "type": "string", "maxLength": 40 },
+        "hoursPerWeek": { "type": "number", "minimum": 0 },
+        "teacherId": { "type": "string", "maxLength": 80 },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "assessmentType": { "type": "string", "maxLength": 80 },
+        "scoreWeightPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "goal": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["subjectCode", "name", "hoursPerWeek", "scoreWeightPct"]
+    },
+    "TeacherEvaluation": {
+      "title": "TeacherEvaluation",
+      "description": "Structured Mu'allim / Teacher performance rubric evaluation (Madaallii Barsiisaa).",
+      "type": "object",
+      "properties": {
+        "evaluationCode": { "type": "string", "maxLength": 64 },
+        "branchCode": { "type": "string", "maxLength": 40 },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "staffCode": { "type": "string", "maxLength": 64 },
+        "staffName": { "type": "string", "maxLength": 140 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "lessonPrepScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "teachingMethodScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "studentTrackingScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "punctualityScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "totalScore": { "type": "number", "minimum": 0, "maximum": 400 },
+        "evaluatorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "improvementAction": { "type": "string", "maxLength": 500 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "recordedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["staffId", "date", "lessonPrepScore", "teachingMethodScore", "studentTrackingScore", "punctualityScore", "totalScore", "evaluatorName"]
+    },
+    "TenantRecord": {
+      "title": "TenantRecord",
+      "description": "Multi-tenant SaaS institution configuration including subdomain slug, ID prefix, currency, and dual-calendar plugin.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "idPrefix": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "currency": { "type": "string", "enum": ["ETB", "USD", "GBP", "SAR", "AED"] },
+        "calendarEngine": { "type": "string", "enum": ["Ethiopian + Hijri", "Gregorian + Hijri"] },
+        "primaryColor": { "type": "string", "maxLength": 32 },
+        "paymentGateways": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["tenantId", "slug", "name", "idPrefix", "currency", "calendarEngine"]
+    },
+    "AbsenceExcusalNote": {
+      "title": "AbsenceExcusalNote",
+      "description": "Digital absence excusal request submitted by guardians and reviewed by staff.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "maxLength": 64 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 20 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["submitted", "approved", "declined"] },
+        "submittedByUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["studentId", "date", "reason", "status", "submittedByUid"]
+    },
+    "ParentConferenceBooking": {
+      "title": "ParentConferenceBooking",
+      "description": "Scheduled Parent-Teacher Conference slot with a Mu'allim.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "maxLength": 64 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "muallimName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "slotLabel": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["requested", "confirmed", "completed", "cancelled"] },
+        "bookedByUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["studentId", "muallimName", "slotLabel", "status", "bookedByUid"]
+    },
+    "GuardianTeacherMessage": {
+      "title": "GuardianTeacherMessage",
+      "description": "Direct two-way parent-teacher message thread scoped by tenant and student.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "maxLength": 64 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderRole": { "type": "string", "maxLength": 40 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["studentId", "senderUid", "message", "createdAt"]
+    },
+    "WebhookEndpointConfig": {
+      "title": "WebhookEndpointConfig",
+      "description": "Tenant-scoped outbound REST event webhook subscription.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "maxLength": 64 },
+        "url": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "event": { "type": "string", "enum": ["student.enrolled", "payment.completed", "exam.released"] },
+        "active": { "type": "boolean" }
+      },
+      "required": ["tenantId", "url", "event", "active"]
+    },
+    "GdprPrivacyActionLog": {
+      "title": "GdprPrivacyActionLog",
+      "description": "Immutable GDPR/FERPA portable export and right-to-be-forgotten action log.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "maxLength": 64 },
+        "actionType": { "type": "string", "enum": ["gdpr_export_json", "gdpr_right_to_be_forgotten"] },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["actionType", "studentId", "actorUid", "timestamp"]
     }
   },
   "firestore": {
@@ -475,13 +1010,33 @@
       "schema": { "$ref": "#/entities/Halaqah" },
       "description": "Halaqah groups, capacities, and schedules."
     },
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/BranchDepartment" },
+      "description": "Al-Furqaan branches and departments (Dameelee)."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/SubjectCourse" },
+      "description": "Subjects and courses (Barnoota) assigned across branches and semesters."
+    },
+    "/teacherEvaluations/{evaluationId}": {
+      "schema": { "$ref": "#/entities/TeacherEvaluation" },
+      "description": "Teacher performance evaluations (Madaallii Barsiisaa)."
+    },
     "/attendance/{attendanceId}": {
       "schema": { "$ref": "#/entities/AttendanceRecord" },
       "description": "Daily student and staff attendance records."
     },
+    "/attendanceSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AttendanceSession" },
+      "description": "Session-scoped QR attendance tokens generated for camera check-in."
+    },
     "/hifzLogs/{logId}": {
       "schema": { "$ref": "#/entities/HifzLog" },
       "description": "Daily Sabaq, Sabqi, and Manzil memorization records."
+    },
+    "/hifzGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/HifzGoal" },
+      "description": "Daily Surah/Ayah memorization goals per student."
     },
     "/exams/{examId}": {
       "schema": { "$ref": "#/entities/ExamRecord" },
@@ -501,7 +1056,7 @@
     },
     "/sponsors/{sponsorId}": {
       "schema": { "$ref": "#/entities/Sponsor" },
-      "description": "Kafalat sponsors and beneficiary student links."
+      "description": "Sponsorship sponsors and beneficiary student links."
     },
     "/donors/{donorId}": {
       "schema": { "$ref": "#/entities/Donor" },
@@ -537,7 +1092,11 @@
     },
     "/publicCertificates/{token}": {
       "schema": { "type": "object" },
-      "description": "Minimal non-PII public QR certificate verification mirror."
+      "description": "Minimal non-PII public QR verification mirror for certificates and academic transcripts."
+    },
+    "/archivedReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ArchivedReport" },
+      "description": "Permanent automated archive of issued certificates and academic transcripts."
     },
     "/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/NotificationRecord" },
@@ -554,6 +1113,98 @@
     "/counters/{counterId}": {
       "schema": { "type": "object" },
       "description": "Sequential numbering counters for AFQ codes and receipts."
+    },
+    "/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/AssetItem" },
+      "description": "School physical asset registration and inventory tracking."
+    },
+    "/portalContent/{docId}": {
+      "schema": { "$ref": "#/entities/GeneralProfile" },
+      "description": "Publicly readable, registrar-editable general school profile and announcements."
+    },
+    "/portalPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/PortalPhoto" },
+      "description": "Public gallery photos displayed on the General Profile and Public Portal."
+    },
+    "/courseMaterials/{materialId}": {
+      "schema": { "$ref": "#/entities/CourseMaterial" },
+      "description": "Course materials repository (PPT, Word, PDF, Books) for students and staff."
+    },
+    "/studentDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/StudentDocument" },
+      "description": "Student A4 document image uploads for Certificates, Transcripts, and IDs."
+    },
+    "/questionBanks/{bankId}": {
+      "schema": { "$ref": "#/entities/QuestionBank" },
+      "description": "Examination question bank repositories."
+    },
+    "/examQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/ExamQuestion" },
+      "description": "Client-safe bilingual question items without answer keys."
+    },
+    "/examQuestionKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/ExamQuestionKey" },
+      "description": "Staff-only isolated exam answer keys and marking guidance."
+    },
+    "/examBlueprints/{blueprintId}": {
+      "schema": { "$ref": "#/entities/ExamBlueprint" },
+      "description": "Versioned exam blueprints and lifecycle states."
+    },
+    "/examProjections/{projectionId}": {
+      "schema": { "$ref": "#/entities/ExamProjection" },
+      "description": "Student-safe published exam paper projections."
+    },
+    "/examAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Student online and offline-synced examination attempts."
+    },
+    "/examRubrics/{rubricId}": {
+      "schema": { "$ref": "#/entities/ExamRubric" },
+      "description": "Configurable Hifzi & Tajwiid recitation rubrics."
+    },
+    "/examMarkRevisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/ExamMarkRevision" },
+      "description": "Immutable mark revision audit trail."
+    },
+    "/releasedExamReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ReleasedExamReport" },
+      "description": "Released immutable student exam result snapshots."
+    },
+    "/examExportJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ExamExportJob" },
+      "description": "Scoped examination PDF and XLSX export job records."
+    },
+    "/examShareTokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/ExamShareToken" },
+      "description": "Short-lived student-specific exam access tokens for deep-link exam launch."
+    },
+    "/tenants/{tenantId}": {
+      "schema": { "$ref": "#/entities/TenantRecord" },
+      "description": "Multi-tenant SaaS white-label institution configurations."
+    },
+    "/tenants/{tenantId}/{subCol}/{docId}": {
+      "schema": { "type": "object" },
+      "description": "Tenant-isolated SaaS sub-collections (students, halaqahs, invoices, payments, exams, hifzLogs, attendance, sponsors)."
+    },
+    "/absenceExcusals/{excusalId}": {
+      "schema": { "$ref": "#/entities/AbsenceExcusalNote" },
+      "description": "Guardian digital absence excusal notes."
+    },
+    "/ptcBookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/ParentConferenceBooking" },
+      "description": "Parent-Teacher Conference bookings."
+    },
+    "/parentTeacherMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/GuardianTeacherMessage" },
+      "description": "Two-way parent and Mu'allim chat messages."
+    },
+    "/webhookConfigs/{webhookId}": {
+      "schema": { "$ref": "#/entities/WebhookEndpointConfig" },
+      "description": "Tenant outbound REST webhook endpoints."
+    },
+    "/gdprPrivacyActions/{actionId}": {
+      "schema": { "$ref": "#/entities/GdprPrivacyActionLog" },
+      "description": "Immutable GDPR/FERPA compliance action audit logs."
     }
   }
 }

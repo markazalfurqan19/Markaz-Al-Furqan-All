@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="om" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markazul Furqaan Hifz Center — Live Website &amp; Management Portal</title>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              900: '#0B192C',
+              800: '#122642',
+              700: '#1A365D',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-amber-300 selection:text-[#0B192C]">
+
+  <!-- Root Container -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal Root -->
+  <div id="modal-root"></div>
+
+  <script>
+    // =========================================================================
+    // 1. ETHIOPIAN CALENDAR ENGINE, BANK ACCOUNTS & INSTITUTIONAL PDF GENERATOR
+    // =========================================================================
+    const ETHIOPIAN_MONTHS = [
+      'Fulbaana', 'Onkololeessa', 'Sadaasa', 'Muddee',
+      'Amajjii', 'Guraandhala', 'Bitootessa', 'Ebla',
+      'Caamsaa', 'Waxabajjii', 'Adoolessa', 'Hagayya'
+    ];
+    const ETHIOPIAN_ALL_MONTHS = [...ETHIOPIAN_MONTHS, 'Qaammee'];
+
+    function isGregorianLeapYear(year) {
+      return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    }
+
+    function gregorianToEthiopian(inputDate = new Date()) {
+      const date = typeof inputDate === 'string'
+        ? new Date(`${inputDate}T12:00:00`)
+        : new Date(inputDate);
+      if (Number.isNaN(date.getTime())) {
+        return { year: 2019, monthIndex: 3, month: 'Muddee', billingMonth: 'Muddee', day: 25, isQaammee: false };
+      }
+      const gYear = date.getFullYear();
+      const newYearDay = isGregorianLeapYear(gYear + 1) ? 12 : 11;
+      const ethNewYear = new Date(gYear, 8, newYearDay, 12, 0, 0);
+
+      let ethYear, startOfEthYear;
+      if (date >= ethNewYear) {
+        ethYear = gYear - 7;
+        startOfEthYear = ethNewYear;
+      } else {
+        ethYear = gYear - 8;
+        const prevNewYearDay = isGregorianLeapYear(gYear) ? 12 : 11;
+        startOfEthYear = new Date(gYear - 1, 8, prevNewYearDay, 12, 0, 0);
+      }
+
+      const diffDays = Math.max(0, Math.floor((date.getTime() - startOfEthYear.getTime()) / (1000 * 60 * 60 * 24)));
+      const rawMonthIndex = Math.min(12, Math.floor(diffDays / 30));
+      const day = (diffDays % 30) + 1;
+      const isQaammee = rawMonthIndex === 12;
+      const month = ETHIOPIAN_ALL_MONTHS[rawMonthIndex] || 'Muddee';
+      const billingMonth = isQaammee ? 'Hagayya' : month;
+
+      return { year: ethYear, monthIndex: rawMonthIndex, month, billingMonth, day, isQaammee };
+    }
+
+    const AL_FURQAAN_BANK_ACCOUNTS = [
+      { bankShortName: 'CBE', bankFullName: 'Commercial Bank of Ethiopia', accountNumber: '1000642788314', accountName: 'Markazul Furqan Ye Hifzcenter' },
+      { bankShortName: 'Hijraa', bankFullName: 'Hijra Bank', accountNumber: '1007912350001', accountName: 'Hifzii Quran Al Fur' },
+      { bankShortName: 'Awash', bankFullName: 'Awash Bank', accountNumber: '014251493991800', accountName: 'Hifzii Quran Al' },
+      { bankShortName: 'CBO', bankFullName: 'Commercial Bank of Oromia', accountNumber: '1000093683677', accountName: 'Wirt.Hif.Qur.Al Fur.' },
+      { bankShortName: 'Siinqee', bankFullName: 'Siinqee Bank', accountNumber: '1079490491918', accountName: 'Markazul Furqan Hifz Center' },
+      { bankShortName: 'Rammis', bankFullName: 'Rammis Bank', accountNumber: '1010000319901', accountName: 'Markazul Furqaan Hifz Center' },
+    ];
+
+    function formatETB(amount) {
+      return `${new Intl.NumberFormat('en-ET', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(amount) || 0)} ETB`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Enhanced A4 PDF Document Generator
+    function generateInstitutionalPdfReport({
+      title,
+      subtitle,
+      documentCode,
+      periodLabel,
+      preparedBy,
+      kpis = [],
+      columns = [],
+      rows = [],
+      notes = '',
+      orientation = 'portrait',
+    }) {
+      const todayEth = gregorianToEthiopian(new Date());
+      const generatedStamp = `${todayEth.month} ${todayEth.day}, ${todayEth.year} A.L.I (${new Date().toISOString().slice(0, 10)})`;
+
+      const kpiHtml = kpis.length > 0
+        ? `<div class="kpi-grid">${kpis.map(k => `
+            <div class="kpi-card">
+              <div class="kpi-label">${escapeHtml(k.label)}</div>
+              <div class="kpi-value">${escapeHtml(k.value)}</div>
+              ${k.sub ? `<div class="kpi-sub">${escapeHtml(k.sub)}</div>` : ''}
+            </div>`).join('')}</div>`
+        : '';
+
+      const tableHtml = columns.length > 0
+        ? `<table>
+            <thead><tr>${columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${rows.length === 0
+                ? `<tr><td colspan="${columns.length}" style="text-align:center;color:#64748b;padding:16px;">No records available for this selection.</td></tr>`
+                : rows.map(r => `<tr>${r.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}
+            </tbody>
+          </table>`
+        : '';
+
+      const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(title)} — Markazul Furqaan</title>
+  <style>
+    @page { size: A4 ${orientation}; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11px; line-height: 1.45; background: #ffffff; }
+    .letterhead { background: #0B192C; color: #ffffff; padding: 16px 20px; border-bottom: 4px solid #FBBF24; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; }
+    .brand-left { display: flex; align-items: center; gap: 12px; }
+    .emblem { width: 40px; height: 40px; border-radius: 8px; background: #FBBF24; color: #0B192C; font-weight: 900; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+    .org-name { font-size: 16px; font-weight: 800; letter-spacing: 0.4px; }
+    .org-sub { font-size: 10px; color: #FDE68A; margin-top: 2px; }
+    .doc-meta { text-align: right; font-size: 10px; color: #CBD5E1; }
+    .doc-code { font-family: monospace; font-weight: 700; color: #FBBF24; font-size: 11px; }
+    .title-bar { background: #F8FAFC; border: 1px solid #E2E8F0; border-top: none; padding: 12px 20px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .doc-title { font-size: 15px; font-weight: 800; color: #0B192C; margin: 0; }
+    .doc-subtitle { font-size: 11px; color: #475569; margin-top: 2px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(${Math.min(4, Math.max(1, kpis.length))}, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi-card { border: 1px solid #CBD5E1; border-left: 4px solid #0B192C; border-radius: 6px; padding: 8px 10px; background: #F8FAFC; }
+    .kpi-label { font-size: 9px; text-transform: uppercase; font-weight: 700; color: #64748B; }
+    .kpi-value { font-size: 14px; font-weight: 800; color: #0B192C; margin-top: 2px; }
+    .kpi-sub { font-size: 9px; color: #475569; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10px; }
+    th { background: #0B192C; color: #FDE68A; text-align: left; padding: 7px 8px; font-weight: 700; text-transform: uppercase; font-size: 9px; border: 1px solid #0B192C; }
+    td { padding: 6px 8px; border: 1px solid #E2E8F0; vertical-align: top; }
+    tr:nth-child(even) td { background: #F8FAFC; }
+    .notes-box { background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 6px; padding: 8px 12px; font-size: 10px; color: #78350F; margin-bottom: 18px; }
+    .signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 28px; page-break-inside: avoid; }
+    .sig-box { border-top: 1px solid #334155; padding-top: 5px; font-size: 10px; color: #334155; }
+    .footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #CBD5E1; display: flex; justify-content: space-between; font-size: 9px; color: #64748B; }
+  </style>
+</head>
+<body>
+  <div class="letterhead">
+    <div class="brand-left">
+      <div class="emblem">AF</div>
+      <div>
+        <div class="org-name">MARKAZUL FURQAAN HIFZ CENTER</div>
+        <div class="org-sub">Barnoota Qur’aanaa &amp; Sirna Buusii Miseensaa • Official Institutional Document</div>
+      </div>
+    </div>
+    <div class="doc-meta">
+      <div class="doc-code">${escapeHtml(documentCode)}</div>
+      <div>Generated: ${escapeHtml(generatedStamp)}</div>
+      <div>Prepared By: ${escapeHtml(preparedBy)}</div>
+    </div>
+  </div>
+  <div class="title-bar">
+    <div>
+      <h1 class="doc-title">${escapeHtml(title)}</h1>
+      <div class="doc-subtitle">${escapeHtml(subtitle)}</div>
+    </div>
+    <div style="font-weight:700;color:#0B192C;font-size:11px;">${escapeHtml(periodLabel)}</div>
+  </div>
+  ${kpiHtml}
+  ${tableHtml}
+  ${notes ? `<div class="notes-box"><strong>Official Note:</strong> ${escapeHtml(notes)}</div>` : ''}
+  <div class="signatures">
+    <div class="sig-box"><strong>Prepared By:</strong> ${escapeHtml(preparedBy)}<br/>Signature &amp; Date</div>
+    <div class="sig-box"><strong>Finance / Registrar Verification</strong><br/>Signature &amp; Official Stamp</div>
+    <div class="sig-box"><strong>Mudir / Administration Approval</strong><br/>Signature &amp; Seal</div>
+  </div>
+  <div class="footer">
+    <span>Markazul Furqaan Hifz Center • markazalfurqan19@gmail.com</span>
+    <span>Confidential Institutional Record — Save as PDF / A4 Print Ready</span>
+  </div>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };<\/script>
+</body>
+</html>`;
+
+      const win = window.open('', '_blank', 'width=1024,height=768');
+      if (win) {
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+      } else {
+        window.print();
+      }
+    }
+
+    function downloadCsvFile(filename, headers, rows) {
+      const esc = (v) => {
+        const s = v === null || v === undefined ? '' : String(v);
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE (WITH LOCALSTORAGE PERSISTENCE & RESET OPTION)
+    // =========================================================================
+    const STORAGE_KEY = 'markazul_furqaan_portal_v2';
+    const todayEth = gregorianToEthiopian(new Date());
+
+    function getDefaultState() {
+      return {
+        lang: 'om',
+        viewMode: 'public', // 'public' | 'portal'
+        activeRoute: 'overview',
+        role: 'admin',
+        userEmail: 'markazalfurqan19@gmail.com',
+        userName: 'Alfurqaan Admin',
+        selectedMonth: todayEth.billingMonth || 'Muddee',
+        selectedYear: todayEth.year || 2019,
+        heroSearch: '',
+        selectedTrack: 'All',
+        registrationTab: 'member_buusii',
+        internalRegTab: 'member_buusii',
+        parentPortalTrack: 'member',
+        selectedMemberPortalId: 'mem-1',
+        selectedStudentPortalId: 'stu-1',
+        converterDate: new Date().toISOString().split('T')[0],
+        ledgerSearch: '',
+        directorySearch: '',
+        auditSearch: '',
+        payTrack: 'buusii',
+        payRecordId: 'mem-1',
+        payAmount: '1500',
+        payMethod: 'cbe',
+        payTxRef: '',
+        payStatus: 'verified',
+        programs: [
+          {
+            id: 'prog-hifz',
+            code: 'HFZ-101',
+            titleOm: 'Hifzii Qur’aana Guutuu (30 Juz)',
+            titleEn: 'Complete Qur’an Memorization (30 Juz)',
+            track: 'Hifz',
+            duration: '18–30 Ji’a',
+            level: 'Jalaqabaa – Gulantaa Olaanaa',
+            summaryOm: 'Sagantaa hordoffii guyyaa guyyaa (Sabaq, Sabqi, Manzil) ustaazota muuxannoo qabaniin gaggeeffamu.',
+            summaryEn: 'Structured daily Sabaq, Sabqi, and Manzil tracking under experienced Hifz instructors.',
+            syllabus: [
+              'Makharijul Huruuf & Tajweed Foundations',
+              'Daily Sabaq (New Memorization) & Sabqi (Recent Revision)',
+              'Weekly Manzil Cycle & Juz Mastery Assessments',
+            ],
+          },
+          {
+            id: 'prog-qiraat',
+            code: 'QIR-202',
+            titleOm: 'Qira’aa fi Tajwiidii Sirreessuu',
+            titleEn: 'Qira’at & Applied Tajweed Mastery',
+            track: 'Qiraat',
+            duration: '6–12 Ji’a',
+            level: 'Giddu-galeessaa',
+            summaryOm: 'Dubbisa Qur’aanaa seera Tajwiidii eeggateen akka qulqullaa’u fi sirraa’u barsiisa.',
+            summaryEn: 'Refines recitation accuracy, stopping/starting rules, and applied Tajweed across all Juz.',
+            syllabus: [
+              'Ahkam Noon Sakinah, Tanween & Meem Sakinah',
+              'Madd Classifications & Waqf/Ibtida Rules',
+              'Oral Recitation Practicum & Ijazah Readiness',
+            ],
+          },
+          {
+            id: 'prog-tarbiyah',
+            code: 'TRB-110',
+            titleOm: 'Tarbiyaa, Akhlaaqa fi Afaan Arabaa',
+            titleEn: 'Tarbiyah, Character & Arabic Essentials',
+            track: 'Tarbiyah',
+            duration: 'Walitti Fufiinsa',
+            level: 'Hundaaf',
+            summaryOm: 'Amala gaarii, naamusa barataa fi bu’uura Afaan Arabaa barattootaa fi hawaasaaf.',
+            summaryEn: 'Character cultivation, adab, and foundational Arabic literacy for students and community.',
+            syllabus: [
+              'Adab al-Talib & Daily Prophetic Etiquette',
+              'Foundational Arabic Reading & Vocabulary',
+              'Community Mentorship & Family Guidance',
+            ],
+          },
+          {
+            id: 'prog-buusii',
+            code: 'BSN-300',
+            titleOm: 'Sagantaa Buusii Miseensaa & Deggersa Markazaa',
+            titleEn: 'Member Contribution & Center Endowment',
+            track: 'Buusii',
+            duration: 'Ji’a Ji’aan (Fulbaana – Hagayya)',
+            level: 'Miseensota & Deeggartoota',
+            summaryOm: 'Buusii ji’aa miseensotaan taasifamuun hojii hifzii, nyaata barattootaa fi tajaajila markazaa deggeruu.',
+            summaryEn: 'Recurring monthly member contributions sustaining Hifz instruction, student welfare, and center operations.',
+            syllabus: [
+              'Monthly Pledge Commitments in ETB (Fulbaana to Hagayya)',
+              'Verified Bank, Telebirr & Cash Receipt Reconciliation',
+              'Transparent Monthly & Annual Financial Reporting',
+            ],
+          },
+        ],
+        halqaas: [
+          { id: 'h1', code: 'HLQ-01', name: 'Halqaa Al-Furqaan 1 (Subhii)', ustazName: 'Ustaaz Abdurahman Kedir', capacity: 25, enrolledCount: 22, scheduleLabel: '06:00 – 11:30', focusArea: 'Hifz & Sabaq Intensive' },
+          { id: 'h2', code: 'HLQ-02', name: 'Halqaa Al-Nuur 2 (Galgala)', ustazName: 'Ustaazaa Safiya Hussien', capacity: 24, enrolledCount: 21, scheduleLabel: '14:00 – 17:30', focusArea: 'Tajweed & Sabqi Revision' },
+          { id: 'h3', code: 'HLQ-03', name: 'Halqaa Al-Huda 3 (Manzil)', ustazName: 'Ustaaz Bilal Mohammed', capacity: 20, enrolledCount: 19, scheduleLabel: '16:30 – 19:00', focusArea: 'Manzil & Full Juz Review' },
+        ],
+        // 1. MISEENSA DEEGGARSA JI'AA (Buusii Miseensaa)
+        members: [
+          { id: 'mem-1', memberId: 'BM-001', fullName: 'Abdurahman Ahmed', phoneNumber: '0911223344', email: 'abdurahman.bm@example.com', memberTier: 'Merchant (Daldalaa)', billingCycle: 'monthly', monthlyPledgeETB: 1500, preferredBank: 'CBE', status: 'active', approvalStatus: 'Approved', city: 'Finfinnee', subCityOrKebele: 'Bole • 04' },
+          { id: 'mem-2', memberId: 'BM-002', fullName: 'Fatiya Mohammed', phoneNumber: '0922334455', email: 'fatiya.bm@example.com', memberTier: 'Teacher (Barsiisaa)', billingCycle: 'monthly', monthlyPledgeETB: 800, preferredBank: 'Telebirr', status: 'active', approvalStatus: 'Approved', city: 'Adaamaa', subCityOrKebele: 'Kebele 02' },
+          { id: 'mem-3', memberId: 'BM-003', fullName: 'Ibrahim Abdela', phoneNumber: '0933445566', email: 'ibrahim.bm@example.com', memberTier: 'Supporter (Deeggaraa)', billingCycle: 'semi_annual', monthlyPledgeETB: 2000, preferredBank: 'Awash', status: 'active', approvalStatus: 'Approved', city: 'Finfinnee', subCityOrKebele: 'Kolfe • 08' },
+          { id: 'mem-4', memberId: 'BM-004', fullName: 'Khadija Suleiman', phoneNumber: '0966778899', email: 'khadija.bm@example.com', memberTier: 'Gov Employee (Hojjetaa Mootummaa)', billingCycle: 'annual', monthlyPledgeETB: 1000, preferredBank: 'Hijraa', status: 'active', approvalStatus: 'Pending Approval', city: 'Finfinnee', subCityOrKebele: 'Yeka • 03' },
+        ],
+        // 2. ACADEMIC STUDENTS (Monthly Student Fee)
+        students: [
+          { id: 'stu-1', studentId: 'ST-001', fullName: 'Bilal Tadesse', gender: 'Male', age: 14, programTrack: 'Hifz (30 Juz)', halqa: 'Halqaa Al-Furqaan 1 (Subhii)', shift: 'Subhii (Morning)', currentJuz: 12, monthlyFeeETB: 600, status: 'active', admissionStatus: 'Enrolled', guardianName: 'Tadesse Bekele', guardianPhone: '0955667788', city: 'Finfinnee' },
+          { id: 'stu-2', studentId: 'ST-002', fullName: 'Sumeya Ibrahim', gender: 'Female', age: 12, programTrack: 'Qiraat & Tajweed', halqa: 'Halqaa Al-Nuur 2 (Galgala)', shift: 'Galgala (Afternoon)', currentJuz: 5, monthlyFeeETB: 500, status: 'active', admissionStatus: 'Pending Admission', guardianName: 'Ibrahim Nur', guardianPhone: '0944556677', city: 'Bishooftuu' },
+          { id: 'stu-3', studentId: 'ST-003', fullName: 'Hamza Jemal', gender: 'Male', age: 16, programTrack: 'Hifz (30 Juz)', halqa: 'Halqaa Al-Huda 3 (Manzil)', shift: 'Galgala (Evening)', currentJuz: 21, monthlyFeeETB: 700, status: 'active', admissionStatus: 'Enrolled', guardianName: 'Jemal Kedir', guardianPhone: '0977889900', city: 'Finfinnee' },
+        ],
+        invoices: [
+          { id: 'inv-1', receiptNumber: 'BM-2019-001', track: 'buusii', recordId: 'mem-1', codeId: 'BM-001', payerName: 'Abdurahman Ahmed', ethiopianMonth: 'Muddee', ethiopianYear: 2019, expectedAmountETB: 1500, amountETB: 1500, paymentMethod: 'cbe', transactionReference: 'FT26337CBE01', status: 'verified', paymentDate: '2026-12-01', verifiedBy: 'Finance Officer', recordedBy: 'Admin' },
+          { id: 'inv-2', receiptNumber: 'BM-2019-002', track: 'buusii', recordId: 'mem-2', codeId: 'BM-002', payerName: 'Fatiya Mohammed', ethiopianMonth: 'Muddee', ethiopianYear: 2019, expectedAmountETB: 800, amountETB: 500, paymentMethod: 'telebirr', transactionReference: 'TB9021844', status: 'pending', paymentDate: '2026-12-02', recordedBy: 'Registrar' },
+          { id: 'inv-3', receiptNumber: 'BM-2019-003', track: 'buusii', recordId: 'mem-3', codeId: 'BM-003', payerName: 'Ibrahim Abdela', ethiopianMonth: 'Muddee', ethiopianYear: 2019, expectedAmountETB: 2000, amountETB: 2000, paymentMethod: 'awash', transactionReference: 'AW5512098', status: 'verified', paymentDate: '2026-12-02', verifiedBy: 'Mudir', recordedBy: 'Admin' },
+          { id: 'inv-4', receiptNumber: 'SF-2019-001', track: 'student_fee', recordId: 'stu-1', codeId: 'ST-001', payerName: 'Bilal Tadesse', ethiopianMonth: 'Muddee', ethiopianYear: 2019, expectedAmountETB: 600, amountETB: 600, paymentMethod: 'hijra', transactionReference: 'HJ1109234', status: 'verified', paymentDate: '2026-12-03', verifiedBy: 'Registrar', recordedBy: 'Admin' },
+          { id: 'inv-5', receiptNumber: 'SF-2019-002', track: 'student_fee', recordId: 'stu-3', codeId: 'ST-003', payerName: 'Hamza Jemal', ethiopianMonth: 'Muddee', ethiopianYear: 2019, expectedAmountETB: 700, amountETB: 700, paymentMethod: 'cbe', transactionReference: 'FT26339STU03', status: 'verified', paymentDate: '2026-12-03', verifiedBy: 'Finance Officer', recordedBy: 'Admin' },
+        ],
+        hifzLogs: [
+          { id: 'hl-1', studentId: 'stu-1', studentName: 'Bilal Tadesse', halqa: 'Halqaa Al-Furqaan 1 (Subhii)', date: '2026-12-03', sabaqSurah: 'Al-Baqarah (142–155)', sabaqPages: 1.5, sabqiJuz: 1, manzilJuz: 3, quality: 'Mumtaz', recordedBy: 'Ustaaz Abdurahman Kedir' },
+          { id: 'hl-2', studentId: 'stu-2', studentName: 'Sumeya Ibrahim', halqa: 'Halqaa Al-Nuur 2 (Galgala)', date: '2026-12-03', sabaqSurah: 'Al-Imran (35–50)', sabaqPages: 1.0, sabqiJuz: 0.5, manzilJuz: 2, quality: 'Jayyid Jiddan', recordedBy: 'Ustaazaa Safiya Hussien' },
+        ],
+        timetable: [
+          { id: 'tt-1', day: 'Wiixata (Monday)', timeSlot: '06:30 – 08:30', halqa: 'Halqaa Al-Furqaan 1 (Subhii)', subject: 'Sabaq & Tajweed', ustaz: 'Ustaaz Abdurahman Kedir', room: 'Hall A-1' },
+          { id: 'tt-2', day: 'Wiixata (Monday)', timeSlot: '14:30 – 16:00', halqa: 'Halqaa Al-Nuur 2 (Galgala)', subject: 'Sabqi & Makharij', ustaz: 'Ustaazaa Safiya Hussien', room: 'Hall B-2' },
+          { id: 'tt-3', day: 'Kibxata (Tuesday)', timeSlot: '16:30 – 18:30', halqa: 'Halqaa Al-Huda 3 (Manzil)', subject: 'Manzil Juz Review', ustaz: 'Ustaaz Bilal Mohammed', room: 'Hall A-2' },
+        ],
+        exams: [
+          { id: 'ex-1', examCode: 'EXM-2019-Q1', title: 'Qormaata Hifzii & Tajwiidii Kurmaana 1ffaa', halqa: 'Halqaa Al-Furqaan 1 (Subhii)', date: '2026-12-15', room: 'Main Auditorium', maxMarks: 100 },
+          { id: 'ex-2', examCode: 'EXM-2019-MZ', title: 'Madaallii Manzil (Juz 1–20)', halqa: 'Halqaa Al-Huda 3 (Manzil)', date: '2026-12-20', room: 'Hall A-2', maxMarks: 100 },
+        ],
+        grades: [
+          { id: 'gr-1', studentId: 'stu-1', studentName: 'Bilal Tadesse', halqa: 'Halqaa Al-Furqaan 1 (Subhii)', subject: 'Hifz & Tajweed', continuous40: 36, final60: 54 },
+          { id: 'gr-2', studentId: 'stu-2', studentName: 'Sumeya Ibrahim', halqa: 'Halqaa Al-Nuur 2 (Galgala)', subject: 'Tajweed & Qiraat', continuous40: 34, final60: 51 },
+          { id: 'gr-3', studentId: 'stu-3', studentName: 'Hamza Jemal', halqa: 'Halqaa Al-Huda 3 (Manzil)', subject: 'Manzil & Arabic', continuous40: 37, final60: 55 },
+        ],
+        attendance: [
+          { id: 'att-1', studentId: 'stu-1', studentName: 'Bilal Tadesse', halqa: 'Halqaa Al-Furqaan 1 (Subhii)', date: '2026-12-03', status: 'Present', smsSent: false },
+          { id: 'att-2', studentId: 'stu-2', studentName: 'Sumeya Ibrahim', halqa: 'Halqaa Al-Nuur 2 (Galgala)', date: '2026-12-03', status: 'Late', smsSent: false },
+          { id: 'att-3', studentId: 'stu-3', studentName: 'Hamza Jemal', halqa: 'Halqaa Al-Huda 3 (Manzil)', date: '2026-12-03', status: 'Present', smsSent: false },
+        ],
+        books: [
+          { id: 'bk-1', title: 'Tuhfat al-Atfal & Al-Jazariyyah Tajweed Guide', author: 'Sheikh Sulayman al-Jamzuri / Ibn al-Jazari', category: 'Tajweed', totalCopies: 18, availableCopies: 12 },
+          { id: 'bk-2', title: 'Riyad as-Salihin (Afaan Oromo & Arabic)', author: 'Imam al-Nawawi', category: 'Tarbiyah & Hadith', totalCopies: 15, availableCopies: 9 },
+          { id: 'bk-3', title: 'Hifz Methodology & Manzil Retention Manual', author: 'Markazul Furqaan Academic Board', category: 'Hifz Pedagogy', totalCopies: 20, availableCopies: 16 },
+        ],
+        faculty: [
+          { id: 'fac-1', name: 'Ustaaz Abdurahman Kedir', roleTitle: 'Senior Hifz Instructor', department: 'Hifz & Qiraat', halqaAssigned: 'Halqaa Al-Furqaan 1 (Subhii)', phone: '0911001122', status: 'Active' },
+          { id: 'fac-2', name: 'Ustaazaa Safiya Hussien', roleTitle: 'Tajweed & Female Circle Lead', department: 'Tajweed & Tarbiyah', halqaAssigned: 'Halqaa Al-Nuur 2 (Galgala)', phone: '0911001133', status: 'Active' },
+          { id: 'fac-3', name: 'Ustaaz Bilal Mohammed', roleTitle: 'Manzil & Academic Coordinator', department: 'Hifz Assessment', halqaAssigned: 'Halqaa Al-Huda 3 (Manzil)', phone: '0911001144', status: 'Active' },
+        ],
+        announcements: [
+          { id: 'ann-1', title: 'Buusiin Ji’a Muddee 2019 & Mirkaneessa Nagahee', category: 'Announcement', dateLabel: 'Muddee 2019', summary: 'Miseensonni Deeggarsa Ji’aa hundi waadaa buusii ji’aa gara herrega baankii Al-Furqaan erguun nagahee akka mirkaneessitan.' },
+          { id: 'ann-2', title: 'Qormaata Walakkaa Waggaa Hifzii (Muddee 15)', category: 'Calendar', dateLabel: '2026-12-15', summary: 'Waraqaan hayyama qormaataa (Hall Ticket) barattoota galmaa’an hundaaf qophaa’eera.' },
+          { id: 'ann-3', title: 'Kitaabota Haaraa Kuusaa Kitaabaa (Library)', category: 'Library', dateLabel: 'Haaraa', summary: 'Kitaabonni Tajwiidii, Riyad as-Salihin fi hordoffii Hifzii bifa PDF fi liqii irratti argamu.' },
+        ],
+        auditLogs: [
+          { id: 'aud-1', action: 'VERIFIED_BUUSII_MISEENSAA', actor: 'markazalfurqan19@gmail.com', role: 'admin', target: 'BM-2019-001 (1,500 ETB)', timestamp: '2026-12-01 09:15' },
+          { id: 'aud-2', action: 'VERIFIED_STUDENT_FEE', actor: 'finance@alfurqaan.edu.et', role: 'finance_officer', target: 'SF-2019-001 (600 ETB)', timestamp: '2026-12-03 08:10' },
+          { id: 'aud-3', action: 'LOGGED_HIFZ_SABAQ', actor: 'Ustaaz Abdurahman Kedir', role: 'ustaz', target: 'Bilal Tadesse — Al-Baqarah', timestamp: '2026-12-03 07:40' },
+        ],
+        centerName: 'Markazul Furqaan Hifz Center',
+        calendarMode: 'ethiopian',
+        requireVerification: true,
+      };
+    }
+
+    let state = (() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          return { ...getDefaultState(), ...JSON.parse(raw) };
+        }
+      } catch (e) {}
+      return getDefaultState();
+    })();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto flex items-center gap-2.5 bg-[#0B192C] text-white border border-amber-400/60 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold max-w-sm transition-all duration-200';
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-triangle' : 'check-circle-2'}" class="w-4 h-4 ${type === 'error' ? 'text-rose-400' : 'text-amber-400'} shrink-0"></i><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3400);
+    }
+
+    function pushAudit(action, target) {
+      state.auditLogs.unshift({
+        id: `aud-${Date.now()}`,
+        action,
+        actor: state.userEmail,
+        role: state.role,
+        target,
+        timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      });
+      saveState();
+    }
+
+    // =========================================================================
+    // 3. LEDGER CALCULATIONS (STRICTLY SEPARATED BUUSII vs STUDENT FEES)
+    // =========================================================================
+    function buildTrackLedgerRows(track) {
+      const isStudent = track === 'student_fee';
+      const records = isStudent
+        ? state.students.filter(s => s.status === 'active')
+        : state.members.filter(m => m.status === 'active' && m.monthlyPledgeETB > 0);
+
+      return records.map(rec => {
+        const matched = state.invoices.filter(inv =>
+          inv.recordId === rec.id &&
+          inv.track === track &&
+          inv.ethiopianMonth === state.selectedMonth &&
+          inv.ethiopianYear === state.selectedYear &&
+          inv.status !== 'voided'
+        );
+        const paid = matched
+          .filter(i => i.status === 'verified' || i.status === 'completed')
+          .reduce((s, i) => s + i.amountETB, 0);
+        const pending = matched
+          .filter(i => i.status === 'pending')
+          .reduce((s, i) => s + i.amountETB, 0);
+        const expected = isStudent ? rec.monthlyFeeETB : rec.monthlyPledgeETB;
+        const remaining = Math.max(0, expected - paid);
+        const status = remaining === 0 && expected > 0
+          ? 'Paid'
+          : paid > 0
+          ? 'Partially Paid'
+          : pending > 0
+          ? 'Pending Verification'
+          : 'Unpaid';
+        return { record: rec, expected, paid, pending, remaining, status };
+      });
+    }
+
+    function getMetrics() {
+      const activeMembers = state.members.filter(m => m.status === 'active');
+      const activeStudents = state.students.filter(s => s.status === 'active');
+      const buusiiExpected = activeMembers.reduce((s, m) => s + m.monthlyPledgeETB, 0);
+      const studentFeeExpected = activeStudents.reduce((s, st) => s + st.monthlyFeeETB, 0);
+
+      const monthInvs = state.invoices.filter(
+        i => i.ethiopianMonth === state.selectedMonth && i.ethiopianYear === state.selectedYear && i.status !== 'voided'
+      );
+
+      const buusiiVerified = monthInvs
+        .filter(i => i.track === 'buusii' && (i.status === 'verified' || i.status === 'completed'))
+        .reduce((s, i) => s + i.amountETB, 0);
+      const buusiiPending = monthInvs
+        .filter(i => i.track === 'buusii' && i.status === 'pending')
+        .reduce((s, i) => s + i.amountETB, 0);
+
+      const studentFeeVerified = monthInvs
+        .filter(i => i.track === 'student_fee' && (i.status === 'verified' || i.status === 'completed'))
+        .reduce((s, i) => s + i.amountETB, 0);
+      const studentFeePending = monthInvs
+        .filter(i => i.track === 'student_fee' && i.status === 'pending')
+        .reduce((s, i) => s + i.amountETB, 0);
+
+      return {
+        activeMembersCount: activeMembers.length,
+        activeStudentsCount: activeStudents.length,
+        buusiiExpected,
+        buusiiVerified,
+        buusiiPending,
+        buusiiRemaining: Math.max(0, buusiiExpected - buusiiVerified),
+        studentFeeExpected,
+        studentFeeVerified,
+        studentFeePending,
+        studentFeeRemaining: Math.max(0, studentFeeExpected - studentFeeVerified),
+        combinedVerified: buusiiVerified + studentFeeVerified,
+      };
+    }
+
+    function triggerBuusiiPdf() {
+      const m = getMetrics();
+      const rows = buildTrackLedgerRows('buusii');
+      generateInstitutionalPdfReport({
+        title: 'Gabaasa Buusii Miseensaa (Monthly Support Member Statement)',
+        subtitle: 'Separated Member Contribution & Pledge Reconciliation Ledger',
+        documentCode: `PDF-BM-${state.selectedYear}-${state.selectedMonth.toUpperCase()}`,
+        periodLabel: `${state.selectedMonth} ${state.selectedYear} A.L.I`,
+        preparedBy: state.userName,
+        orientation: 'landscape',
+        kpis: [
+          { label: 'Support Members', value: String(m.activeMembersCount), sub: 'Miseensa Deeggarsa Ji’aa' },
+          { label: 'Expected Buusii', value: formatETB(m.buusiiExpected), sub: 'Monthly Pledge' },
+          { label: 'Verified Collected', value: formatETB(m.buusiiVerified), sub: `Pending: ${formatETB(m.buusiiPending)}` },
+          { label: 'Remaining Balance', value: formatETB(m.buusiiRemaining), sub: 'Arrears / Uncollected' },
+        ],
+        columns: ['BM-ID', 'Full Name', 'Category', 'Cycle', 'Phone', 'Expected', 'Verified Paid', 'Pending', 'Remaining', 'Status'],
+        rows: rows.map(r => [
+          r.record.memberId, r.record.fullName, r.record.memberTier, r.record.billingCycle,
+          r.record.phoneNumber, formatETB(r.expected), formatETB(r.paid), formatETB(r.pending), formatETB(r.remaining), r.status
+        ]),
+        notes: 'Strictly covers Buusii Miseensaa (Monthly Support Contributors) and excludes student academic tuition.',
+      });
+      pushAudit('GENERATE_PDF_BUUSII', `${state.selectedMonth} ${state.selectedYear}`);
+    }
+
+    function triggerStudentFeePdf() {
+      const m = getMetrics();
+      const rows = buildTrackLedgerRows('student_fee');
+      generateInstitutionalPdfReport({
+        title: 'Gabaasa Kaffaltii Ji’aa Barattootaa (Student Monthly Tuition Statement)',
+        subtitle: 'Separated Academic Student Fee & Halqaa Enrollment Ledger',
+        documentCode: `PDF-SF-${state.selectedYear}-${state.selectedMonth.toUpperCase()}`,
+        periodLabel: `${state.selectedMonth} ${state.selectedYear} A.L.I`,
+        preparedBy: state.userName,
+        orientation: 'landscape',
+        kpis: [
+          { label: 'Enrolled Students', value: String(m.activeStudentsCount), sub: 'Barattoota Halqaa' },
+          { label: 'Expected Tuition', value: formatETB(m.studentFeeExpected), sub: 'Monthly Student Fees' },
+          { label: 'Verified Collected', value: formatETB(m.studentFeeVerified), sub: `Pending: ${formatETB(m.studentFeePending)}` },
+          { label: 'Remaining Tuition', value: formatETB(m.studentFeeRemaining), sub: 'Outstanding Fees' },
+        ],
+        columns: ['ST-ID', 'Student Name', 'Program', 'Halqaa', 'Guardian Phone', 'Monthly Fee', 'Verified Paid', 'Pending', 'Remaining', 'Status'],
+        rows: rows.map(r => [
+          r.record.studentId, r.record.fullName, r.record.programTrack, r.record.halqa,
+          r.record.guardianPhone, formatETB(r.expected), formatETB(r.paid), formatETB(r.pending), formatETB(r.remaining), r.status
+        ]),
+        notes: 'Strictly covers Student Monthly Fees (Academic Tuition) and excludes Miseensa Deeggarsa Ji’aa contributions.',
+      });
+      pushAudit('GENERATE_PDF_STUDENT_FEES', `${state.selectedMonth} ${state.selectedYear}`);
+    }
+
+    // =========================================================================
+    // 4. MODALS (PORTAL LOGIN & SYLLABUS PREVIEW)
+    // =========================================================================
+    const QUICK_ROLES = [
+      { role: 'admin', label: 'Admin (Bulchaa Olaanaa)', email: 'markazalfurqan19@gmail.com', name: 'Alfurqaan Admin' },
+      { role: 'mudir', label: 'Mudir (Daarektara)', email: 'mudir@alfurqaan.edu.et', name: 'Sheikh Mudir Alfurqaan' },
+      { role: 'finance_officer', label: 'Finance Officer (Herregaa)', email: 'finance@alfurqaan.edu.et', name: 'Hassen Finance Officer' },
+      { role: 'registrar', label: 'Registrar (Galmeessaa)', email: 'registrar@alfurqaan.edu.et', name: 'Registrar Office' },
+      { role: 'ustaz', label: 'Ustaz (Barsiisaa Halqaa)', email: 'ustaz@alfurqaan.edu.et', name: 'Ustaaz Abdurahman' },
+      { role: 'auditor', label: 'Auditor (Odiitara)', email: 'auditor@alfurqaan.edu.et', name: 'Internal Auditor' },
+      { role: 'parent', label: 'Parent / Member (Maatii)', email: 'parent@alfurqaan.edu.et', name: 'Maatii Alfurqaan' },
+    ];
+
+    function closeModal() {
+      document.getElementById('modal-root').innerHTML = '';
+    }
+
+    function openLoginModal() {
+      const om = state.lang === 'om';
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/75 backdrop-blur-xs p-4" onclick="if(event.target===this) closeModal()">
+          <div class="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="bg-[#0B192C] px-6 py-5 text-white flex items-center justify-between border-b border-amber-400/30">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-amber-400">
+                  <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-lg font-bold">${om ? 'Seensa Poortaalii Al-Furqaan' : 'Alfurqaan Portal Sign-In'}</h2>
+                  <p class="text-xs text-slate-300">${om ? 'Seensa Gahee Barnootaa, Herregaa & Buusii Miseensaa' : 'Role-Based Academic, Finance & Member Buusii Access'}</p>
+                </div>
+              </div>
+              <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-300 hover:bg-white/10">
+                <i data-lucide="x" class="w-5 h-5"></i>
+              </button>
+            </div>
+            <div class="p-6 space-y-5">
+              <div>
+                <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
+                  <span>${om ? 'Seensa Kallattii Gahee (7 Institutional Roles)' : 'Direct Role Access (All 7 Institutional Roles)'}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  ${QUICK_ROLES.map(r => `
+                    <button type="button" onclick="loginWithRole('${r.role}','${r.email}','${r.name}')" class="flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-amber-400 hover:bg-amber-50/50 text-left transition">
+                      <span class="text-xs font-semibold text-[#0B192C] truncate pr-2">${escapeHtml(r.label)}</span>
+                      <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#0B192C] text-amber-400 shrink-0">${escapeHtml(r.role)}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <form onsubmit="handleEmailLogin(event)" class="space-y-3 border-t border-slate-200 pt-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Institutional Email</label>
+                  <input id="login-email-input" type="email" required value="markazalfurqan19@gmail.com" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-[#0B192C]" />
+                </div>
+                <div class="flex justify-end gap-2">
+                  <button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">${om ? 'Cufi' : 'Cancel'}</button>
+                  <button type="submit" class="px-5 py-2 text-xs font-bold bg-[#0B192C] text-amber-400 hover:bg-[#132947] rounded-xl">${om ? 'Poortaalii Seeni' : 'Sign In to Portal'}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openSyllabusModal(progId) {
+      const prog = state.programs.find(p => p.id === progId);
+      if (!prog) return;
+      const om = state.lang === 'om';
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#0B192C]/75 p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="bg-[#0B192C] text-white px-6 py-4 flex items-center justify-between">
+              <div>
+                <span class="text-[11px] font-mono text-amber-400">${escapeHtml(prog.code)}</span>
+                <h3 class="text-base font-bold">${escapeHtml(om ? prog.titleOm : prog.titleEn)}</h3>
+              </div>
+              <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-300 hover:bg-white/10">
+                <i data-lucide="x" class="w-5 h-5"></i>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <p class="text-sm text-slate-600">${escapeHtml(om ? prog.summaryOm : prog.summaryEn)}</p>
+              <div class="space-y-2">
+                ${prog.syllabus.map(s => `
+                  <div class="flex items-center gap-2.5 text-sm text-slate-800 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                    <span>${escapeHtml(s)}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="flex justify-end">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-[#0B192C] text-amber-400 text-xs font-bold">${om ? 'Cufi' : 'Close'}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function loginWithRole(role, email, name) {
+      state.role = role;
+      state.userEmail = email;
+      state.userName = name;
+      state.viewMode = 'portal';
+      state.activeRoute = 'overview';
+      closeModal();
+      saveState();
+      render();
+      showToast(`Signed in as ${name} (${role.toUpperCase()})`);
+    }
+
+    function handleEmailLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email-input').value.trim();
+      const matched = QUICK_ROLES.find(r => r.email.toLowerCase() === email.toLowerCase());
+      loginWithRole(matched ? matched.role : 'admin', email || 'markazalfurqan19@gmail.com', matched ? matched.name : 'Portal User');
+    }
+
+    // =========================================================================
+    // 5. PUBLIC WEBSITE VIEW RENDERER (SEPARATED REGISTRATION FORMS)
+    // =========================================================================
+    function renderPublicWebsite() {
+      const om = state.lang === 'om';
+      const ethNow = gregorianToEthiopian(new Date());
+      const convEth = gregorianToEthiopian(state.converterDate);
+
+      const totalBuusiiVerified = state.invoices
+        .filter(i => i.track === 'buusii' && (i.status === 'verified' || i.status === 'completed'))
+        .reduce((s, i) => s + i.amountETB, 0);
+      const totalStudentFeeVerified = state.invoices
+        .filter(i => i.track === 'student_fee' && (i.status === 'verified' || i.status === 'completed'))
+        .reduce((s, i) => s + i.amountETB, 0);
+
+      const filteredPrograms = state.programs.filter(p => {
+        const trackOk = state.selectedTrack === 'All' || p.track === state.selectedTrack;
+        const q = state.heroSearch.trim().toLowerCase();
+        if (!q) return trackOk;
+        return trackOk && (
+          p.titleOm.toLowerCase().includes(q) ||
+          p.titleEn.toLowerCase().includes(q) ||
+          p.summaryOm.toLowerCase().includes(q) ||
+          p.summaryEn.toLowerCase().includes(q) ||
+          p.code.toLowerCase().includes(q)
+        );
+      });
+
+      return `
+        <!-- Top Notice & Live Ethiopian Calendar Bar -->
+        <div class="bg-[#0B192C] text-slate-200 border-b border-amber-400/25 px-4 py-2 text-xs">
+          <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-amber-400 text-[#0B192C] font-bold uppercase text-[10px]">${om ? 'Beeksisa' : 'Notice'}</span>
+              <span>${om
+                ? `Har’a: ${ethNow.month} ${ethNow.day}, ${ethNow.year} A.L.I — Galmeen Miseensa Deeggarsa Ji’aa fi Barattootaa addaan bahee banaadha.`
+                : `Today: ${ethNow.month} ${ethNow.day}, ${ethNow.year} E.C. — Separate Monthly Supporter & Student Registrations Open.`
+              }</span>
+            </div>
+            <div class="flex items-center gap-3 text-amber-300 font-semibold">
+              <span>${state.members.length} ${om ? 'Miseensota' : 'Supporters'} (${formatETB(totalBuusiiVerified)})</span>
+              <span>•</span>
+              <span>${state.students.length} ${om ? 'Barattoota' : 'Students'} (${formatETB(totalStudentFeeVerified)})</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Navigation Header -->
+        <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-2xs">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-[#0B192C] text-amber-400 flex items-center justify-center font-extrabold text-lg shadow-xs">AF</div>
+              <div>
+                <div class="text-base font-extrabold tracking-tight text-[#0B192C]">MARKAZUL FURQAAN</div>
+                <div class="text-[11px] font-medium text-slate-500">${om ? 'Barnoota Qur’aanaa & Buusii Miseensaa' : 'Qur’anic Academy & Member Buusii'}</div>
+              </div>
+            </div>
+
+            <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-700">
+              <a href="#programs" class="hover:text-[#0B192C] transition">${om ? 'Sagantaalee' : 'Programs'}</a>
+              <a href="#registrations" class="hover:text-[#0B192C] transition">${om ? 'Unka Galmee (2)' : 'Registration Forms'}</a>
+              <a href="#buusii-accounts" class="hover:text-[#0B192C] transition">${om ? 'Herrega Baankii' : 'Bank Accounts'}</a>
+              <a href="#updates" class="hover:text-[#0B192C] transition">${om ? 'Odeeffannoo' : 'Updates'}</a>
+            </nav>
+
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="toggleLang()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100">
+                <i data-lucide="globe" class="w-3.5 h-3.5 text-[#0B192C]"></i>
+                <span>${om ? 'OM / EN' : 'EN / OM'}</span>
+              </button>
+              <button type="button" onclick="openLoginModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B192C] text-amber-400 hover:bg-[#142d4c] text-xs font-bold shadow-xs">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                <span>${om ? 'Portal Seeni' : 'Portal Login'}</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Hero Section -->
+        <section class="bg-[#0B192C] text-white py-14 lg:py-20 border-b-4 border-amber-400">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div class="lg:col-span-7 space-y-5">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-semibold">
+                <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                <span>${om ? 'Sadarkaa Olaanaa Hifzii & Sirna Buusii Qulqulluu' : 'Academic Excellence in Hifz & Separated Buusii Governance'}</span>
+              </div>
+              <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+                ${om
+                  ? 'Galmee Miseensa Deeggarsa Ji’aa fi Barattootaa Addaan Bahee Hoogganamu'
+                  : 'Dedicated Member Buusii & Student Academic Tracking'
+                }
+              </h1>
+              <p class="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
+                ${om
+                  ? 'Sirni keenya galmee fi kaffaltii Miseensota Deeggarsa Ji’aa (Buusii Miseensaa) fi Barattoota Hifzii (Monthly Student Fee) guutummaatti addaan baasuun kalaandarii Itoophiyaatiin hordofa.'
+                  : 'Our platform strictly separates Monthly Support Members (Buusii Miseensaa) from Academic Students (Monthly Student Tuition), complete with dedicated registration forms and PDF financial statements.'
+                }
+              </p>
+
+              <!-- Search Input -->
+              <div class="max-w-xl pt-1">
+                <div class="relative flex items-center bg-white rounded-xl p-1.5 shadow-lg">
+                  <i data-lucide="search" class="w-5 h-5 text-slate-400 ml-3 shrink-0"></i>
+                  <input
+                    type="text"
+                    value="${escapeHtml(state.heroSearch)}"
+                    oninput="state.heroSearch=this.value; render();"
+                    placeholder="${om ? 'Sagantaa Hifzii, Tajwiidii ykn Buusii barbaadi...' : 'Search Hifz, Tajweed, Tarbiyah, or Buusii programs...'}"
+                    class="w-full px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  />
+                  ${state.heroSearch ? `<button type="button" onclick="state.heroSearch=''; render();" class="px-2.5 text-xs font-semibold text-slate-500 hover:text-slate-800">${om ? 'Haqi' : 'Clear'}</button>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <!-- Separated Ledger Snapshot + Ethiopian Date Converter -->
+            <div class="lg:col-span-5 bg-white/5 border border-white/15 rounded-2xl p-6 space-y-4">
+              <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <span class="text-xs uppercase tracking-wider font-bold text-amber-400">${om ? 'Cuunfaa Herregaa Addaan Bahe' : 'Separated Ledger Snapshot'}</span>
+                <span class="text-xs text-slate-300 font-mono">${ethNow.billingMonth} • ${ethNow.year} A.L.I</span>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div class="bg-[#122642] p-4 rounded-xl border border-amber-400/30">
+                  <div class="text-[11px] font-bold uppercase text-amber-300">Buusii Miseensaa</div>
+                  <div class="text-lg font-extrabold text-white mt-1">${formatETB(totalBuusiiVerified)}</div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">${state.members.length} ${om ? 'Miseensota Deeggarsaa' : 'Support Members'}</div>
+                </div>
+                <div class="bg-[#122642] p-4 rounded-xl border border-emerald-400/30">
+                  <div class="text-[11px] font-bold uppercase text-emerald-300">${om ? 'Kaffaltii Barattootaa' : 'Student Monthly Fees'}</div>
+                  <div class="text-lg font-extrabold text-white mt-1">${formatETB(totalStudentFeeVerified)}</div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">${state.students.length} ${om ? 'Barattoota Halqaa' : 'Enrolled Students'}</div>
+                </div>
+              </div>
+              <div class="bg-[#122642] p-3.5 rounded-xl border border-white/10 space-y-2">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-amber-300 font-bold">${om ? 'Jijjiirraa Guyyaa Itoophiyaa' : 'Ethiopian Calendar Converter'}</span>
+                  <input type="date" value="${escapeHtml(state.converterDate)}" onchange="state.converterDate=this.value; render();" class="bg-[#0B192C] text-white border border-white/20 rounded px-2 py-0.5 text-[11px] font-mono" />
+                </div>
+                <div class="text-xs text-slate-200 flex items-center justify-between">
+                  <span><strong>${convEth.month} ${convEth.day}, ${convEth.year} A.L.I</strong></span>
+                  <span class="text-[11px] font-mono text-amber-400">Billing: ${convEth.billingMonth}${convEth.isQaammee ? ' (Qaammee→Hagayya)' : ''}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Programs Section -->
+        <section id="programs" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 w-full">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-600">${om ? 'Koolleejjii & Sagantaalee' : 'Academic & Support Tracks'}</span>
+              <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0B192C] mt-1">${om ? 'Sagantaalee Barnootaa fi Buusii' : 'Programs & Curriculum Tracks'}</h2>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${['All', 'Hifz', 'Qiraat', 'Tarbiyah', 'Buusii'].map(t => `
+                <button type="button" onclick="state.selectedTrack='${t}'; render();" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${state.selectedTrack === t ? 'bg-[#0B192C] text-amber-400' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">${t}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            ${filteredPrograms.map(prog => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs hover:border-amber-400 transition flex flex-col justify-between">
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-mono font-bold px-2.5 py-1 rounded bg-slate-100 text-[#0B192C]">${escapeHtml(prog.code)}</span>
+                    <span class="text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">${escapeHtml(prog.track)} • ${escapeHtml(prog.duration)}</span>
+                  </div>
+                  <h3 class="text-xl font-bold text-[#0B192C]">${escapeHtml(om ? prog.titleOm : prog.titleEn)}</h3>
+                  <p class="text-sm text-slate-600 leading-relaxed">${escapeHtml(om ? prog.summaryOm : prog.summaryEn)}</p>
+                </div>
+                <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
+                  <span class="text-xs text-slate-500 font-medium">${escapeHtml(prog.level)}</span>
+                  <button type="button" onclick="openSyllabusModal('${prog.id}')" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B192C] hover:text-amber-600">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>${om ? 'Silabasii Ilaali' : 'View Syllabus'}</span>
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- TWO SEPARATED REGISTRATION FORMS SECTION -->
+        <section id="registrations" class="bg-white border-y border-slate-200 py-14">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-600">${om ? 'Unkaalee Galmee Addaan Bahan Lamaan' : 'Two Dedicated Registration Forms'}</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0B192C] mt-1">${om ? 'Galmee Miseensa Deeggarsa Ji’aa & Galmee Barattootaa' : 'Monthly Support Member vs. Student Registration'}</h2>
+              </div>
+              <div class="inline-flex p-1.5 rounded-2xl bg-slate-100 border border-slate-200 gap-1.5">
+                <button type="button" onclick="state.registrationTab='member_buusii'; render();" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${state.registrationTab === 'member_buusii' ? 'bg-[#0B192C] text-amber-400 shadow-xs' : 'text-slate-700 hover:bg-white'}">
+                  <i data-lucide="heart-handshake" class="w-4 h-4"></i>
+                  <span>${om ? '1. Unka Miseensa Deeggarsa Ji’aa' : '1. Monthly Supporter (Buusii) Form'}</span>
+                </button>
+                <button type="button" onclick="state.registrationTab='student_admission'; render();" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition ${state.registrationTab === 'student_admission' ? 'bg-emerald-800 text-white shadow-xs' : 'text-slate-700 hover:bg-white'}">
+                  <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                  <span>${om ? '2. Unka Galmee Barattootaa' : '2. Academic Student Registration Form'}</span>
+                </button>
+              </div>
+            </div>
+
+            ${state.registrationTab === 'member_buusii' ? `
+              <!-- FORM 1: MISEENSA DEEGGARSA JI'AA -->
+              <form onsubmit="submitPublicMemberForm(event)" class="rounded-2xl border-2 border-[#0B192C]/15 bg-amber-50/30 p-6 sm:p-8 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/80 pb-4">
+                  <div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-[#0B192C] text-amber-400 text-[10px] font-bold uppercase">Track A • Buusii Miseensaa (BM-ID)</span>
+                    <h3 class="text-lg font-extrabold text-[#0B192C] mt-1">${om ? 'Unka Galmee Miseensa Deeggarsa Ji’aa (Monthly Support Member)' : 'Monthly Support Member Registration Form (Buusii Miseensaa)'}</h3>
+                  </div>
+                  <span class="text-xs text-slate-600">${om ? 'Galmee deeggartootaa fi waadaa buusii ji’aa qofaaf' : 'Exclusively for recurring monthly center supporters'}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Maqaa Guutuu Miseensaa *' : 'Supporter Full Name *'}</label>
+                    <input id="pub-mem-name" type="text" required placeholder="Fkn: Obbo Abdurahman Ahmed" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Lakkoofsa Bilbilaa *' : 'Mobile Phone Number *'}</label>
+                    <input id="pub-mem-phone" type="tel" required placeholder="0911000000" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Imeelii (Yoo Jiraate)' : 'Email Address (Optional)'}</label>
+                    <input id="pub-mem-email" type="email" placeholder="member@example.com" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Hojii / Sadarkaa Miseensaa' : 'Supporter Category / Occupation'}</label>
+                    <select id="pub-mem-tier" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      <option value="Supporter (Deeggaraa)">Supporter (Deeggaraa)</option>
+                      <option value="Merchant (Daldalaa)">Merchant (Daldalaa)</option>
+                      <option value="Gov Employee (Hojjetaa Mootummaa)">Gov Employee (Hojjetaa Mootummaa)</option>
+                      <option value="Self Employed (Hojii Dhuunfaa)">Self Employed (Hojii Dhuunfaa)</option>
+                      <option value="Teacher (Barsiisaa)">Teacher (Barsiisaa)</option>
+                      <option value="NGO / Diaspora">NGO / Diaspora</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Marsaa Buusii (Billing Cycle)' : 'Contribution Cycle'}</label>
+                    <select id="pub-mem-cycle" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      <option value="monthly">Monthly (Ji’a Ji’aan)</option>
+                      <option value="semi_annual">Semi-Annual (Ji’a 6)</option>
+                      <option value="annual">Annual (Waggaan)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Waadaa Buusii Ji’aa (ETB) *' : 'Monthly Buusii Pledge (ETB) *'}</label>
+                    <input id="pub-mem-pledge" type="number" min="50" required value="1000" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Baankii Filatamaa' : 'Preferred Bank Channel'}</label>
+                    <select id="pub-mem-bank" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      ${AL_FURQAAN_BANK_ACCOUNTS.map(b => `<option value="${b.bankShortName}">${b.bankShortName} (${b.accountNumber})</option>`).join('')}
+                      <option value="Telebirr">Telebirr</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Magaalaa' : 'City'}</label>
+                    <input id="pub-mem-city" type="text" value="Finfinnee" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Kutaa Magaalaa / Gandaa' : 'Sub-City / Kebele'}</label>
+                    <input id="pub-mem-subcity" type="text" placeholder="Fkn: Bole • 04" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                </div>
+                <div class="flex justify-end pt-2">
+                  <button type="submit" class="px-6 py-3 rounded-xl bg-[#0B192C] text-amber-400 hover:bg-[#152d4e] text-sm font-bold shadow-xs">
+                    ${om ? 'Galmee Miseensa Deeggarsaa Ergi' : 'Submit Monthly Support Member Form'}
+                  </button>
+                </div>
+              </form>
+            ` : `
+              <!-- FORM 2: STUDENT REGISTRATION FORM -->
+              <form onsubmit="submitPublicStudentForm(event)" class="rounded-2xl border-2 border-emerald-700/20 bg-emerald-50/25 p-6 sm:p-8 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-200 pb-4">
+                  <div>
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-800 text-white text-[10px] font-bold uppercase">Track B • Student Academic &amp; Monthly Fee (ST-ID)</span>
+                    <h3 class="text-lg font-extrabold text-[#0B192C] mt-1">${om ? 'Unka Galmee Barattootaa (Hifzii, Tajwiidii & Kaffaltii Ji’aa)' : 'Student Academic Admission & Monthly Fee Registration Form'}</h3>
+                  </div>
+                  <span class="text-xs text-slate-600">${om ? 'Galmee barattoota Halqaa fi hordoffii Quraanaa qofaaf' : 'Exclusively for academic Halqaa students & tuition'}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Maqaa Guutuu Barataa *' : 'Student Full Name *'}</label>
+                    <input id="pub-stu-name" type="text" required placeholder="Fkn: Bilal Tadesse" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Saala (Gender)' : 'Gender'}</label>
+                    <select id="pub-stu-gender" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      <option value="Male">Male (Dhiira)</option>
+                      <option value="Female">Female (Dubara)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Umurii (Age)' : 'Age'}</label>
+                    <input id="pub-stu-age" type="number" min="4" max="80" value="12" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Sagantaa Barnootaa' : 'Academic Program Track'}</label>
+                    <select id="pub-stu-track" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      <option value="Hifz (30 Juz)">Hifz (30 Juz)</option>
+                      <option value="Qiraat & Tajweed">Qiraat &amp; Tajweed</option>
+                      <option value="Tarbiyah & Arabic">Tarbiyah &amp; Arabic</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Halqaa Filatamtu' : 'Assigned / Preferred Halqaa'}</label>
+                    <select id="pub-stu-halqa" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      ${state.halqaas.map(h => `<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Yeroo Barnootaa (Shift)' : 'Study Shift'}</label>
+                    <select id="pub-stu-shift" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
+                      <option value="Subhii (Morning)">Subhii (Morning)</option>
+                      <option value="Galgala (Afternoon)">Galgala (Afternoon)</option>
+                      <option value="Weekend (Sanbata)">Weekend (Sanbata)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Juzii Amma Qabate (0–30)' : 'Current Memorized Juz (0–30)'}</label>
+                    <input id="pub-stu-juz" type="number" min="0" max="30" value="1" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Kaffaltii Barnoota Ji’aa (ETB) *' : 'Monthly Student Fee (ETB) *'}</label>
+                    <input id="pub-stu-fee" type="number" min="0" required value="500" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Maqaa Maatii / Waliyyii *' : 'Parent / Guardian Full Name *'}</label>
+                    <input id="pub-stu-guardian" type="text" required placeholder="Maqaa Abbaa / Haadhaa" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Bilbila Maatii *' : 'Parent / Guardian Phone *'}</label>
+                    <input id="pub-stu-phone" type="tel" required placeholder="0911000000" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">${om ? 'Magaalaa' : 'City'}</label>
+                    <input id="pub-stu-city" type="text" value="Finfinnee" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+                  </div>
+                </div>
+                <div class="flex justify-end pt-2">
+                  <button type="submit" class="px-6 py-3 rounded-xl bg-emerald-800 text-white hover:bg-emerald-900 text-sm font-bold shadow-xs">
+                    ${om ? 'Iyyata Galmee Barataa Ergi' : 'Submit Student Registration Form'}
+                  </button>
+                </div>
+              </form>
+            `}
+          </div>
+        </section>
+
+        <!-- Updates & Official Bank Accounts -->
+        <section id="updates" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 w-full space-y-12">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            ${state.announcements.map(a => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+                <div class="flex items-center justify-between text-xs font-bold text-amber-700">
+                  <span>${escapeHtml(a.category)}</span>
+                  <span class="text-slate-400 font-mono">${escapeHtml(a.dateLabel)}</span>
+                </div>
+                <h3 class="text-base font-bold text-[#0B192C]">${escapeHtml(a.title)}</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(a.summary)}</p>
+              </div>
+            `).join('')}
+          </div>
+
+          <div id="buusii-accounts" class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="landmark" class="w-5 h-5 text-[#0B192C]"></i>
+                <h3 class="text-lg font-extrabold text-[#0B192C]">${om ? 'Lakkoofsa Herrega Baankii Al-Furqaan' : 'Official Al-Furqaan Bank Accounts'}</h3>
+              </div>
+              <span class="text-xs text-slate-500">${ETHIOPIAN_MONTHS.join(' • ')}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${AL_FURQAAN_BANK_ACCOUNTS.map(acc => `
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-extrabold text-[#0B192C]">${escapeHtml(acc.bankShortName)} — ${escapeHtml(acc.bankFullName)}</div>
+                    <div class="text-sm font-mono font-bold text-amber-700 mt-1">${escapeHtml(acc.accountNumber)}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(acc.accountName)}</div>
+                  </div>
+                  <button type="button" onclick="copyBankAccount('${acc.bankShortName}','${acc.accountNumber}')" class="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" title="Copy account">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="mt-auto bg-[#0B192C] text-slate-300 py-8 px-4 border-t border-amber-400/30">
+          <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+            <div>
+              <span class="font-bold text-white">MARKAZUL FURQAAN HIFZ CENTER</span> •
+              <span>${om ? 'Buusii Miseensaa & Sirna Barnootaa Addaan Bahe' : 'Separated Member Buusii & Student Academic OS'}</span>
+            </div>
+            <div class="text-slate-400">markazalfurqan19@gmail.com • Ethiopian Calendar Billing &amp; Hifz OS</div>
+          </div>
+        </footer>
+      `;
+    }
+
+    function submitPublicMemberForm(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('pub-mem-name').value.trim();
+      const phoneNumber = document.getElementById('pub-mem-phone').value.trim();
+      if (!fullName || !phoneNumber) return;
+
+      const created = {
+        id: `mem-${Date.now()}`,
+        memberId: `BM-${String(state.members.length + 1).padStart(3, '0')}`,
+        fullName,
+        phoneNumber,
+        email: document.getElementById('pub-mem-email').value.trim(),
+        memberTier: document.getElementById('pub-mem-tier').value,
+        billingCycle: document.getElementById('pub-mem-cycle').value,
+        monthlyPledgeETB: Math.max(0, Number(document.getElementById('pub-mem-pledge').value) || 0),
+        preferredBank: document.getElementById('pub-mem-bank').value,
+        status: 'active',
+        approvalStatus: 'Pending Approval',
+        city: document.getElementById('pub-mem-city').value.trim() || 'Finfinnee',
+        subCityOrKebele: document.getElementById('pub-mem-subcity').value.trim(),
+      };
+      state.members.unshift(created);
+      pushAudit('PUBLIC_MEMBER_BUUSII_REGISTRATION', `${created.memberId} - ${created.fullName}`);
+      saveState();
+      render();
+      showToast(`Galatoomaa! Miseensa Deeggarsa Ji’aa ${created.fullName} (${created.memberId}) galmaa’eera.`);
+    }
+
+    function submitPublicStudentForm(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('pub-stu-name').value.trim();
+      const guardianPhone = document.getElementById('pub-stu-phone').value.trim();
+      if (!fullName || !guardianPhone) return;
+
+      const created = {
+        id: `stu-${Date.now()}`,
+        studentId: `ST-${String(state.students.length + 1).padStart(3, '0')}`,
+        fullName,
+        gender: document.getElementById('pub-stu-gender').value,
+        age: Math.max(4, Number(document.getElementById('pub-stu-age').value) || 12),
+        programTrack: document.getElementById('pub-stu-track').value,
+        halqa: document.getElementById('pub-stu-halqa').value,
+        shift: document.getElementById('pub-stu-shift').value,
+        currentJuz: Math.min(30, Math.max(0, Number(document.getElementById('pub-stu-juz').value) || 0)),
+        monthlyFeeETB: Math.max(0, Number(document.getElementById('pub-stu-fee').value) || 0),
+        status: 'active',
+        admissionStatus: 'Pending Admission',
+        guardianName: document.getElementById('pub-stu-guardian').value.trim() || fullName,
+        guardianPhone,
+        city: document.getElementById('pub-stu-city').value.trim() || 'Finfinnee',
+      };
+      state.students.unshift(created);
+      pushAudit('PUBLIC_STUDENT_REGISTRATION', `${created.studentId} - ${created.fullName}`);
+      saveState();
+      render();
+      showToast(`Galatoomaa! Iyyanni Barataa ${created.fullName} (${created.studentId}) ergameera.`);
+    }
+
+    function copyBankAccount(bank, acc) {
+      if (navigator.clipboard) navigator.clipboard.writeText(acc).catch(() => {});
+      showToast(`Copied ${bank} (${acc}) to clipboard.`);
+    }
+
+    // =========================================================================
+    // 6. INTERNAL PORTAL VIEW RENDERER (ALL 5 SIDEBAR CATEGORIES & PDF CENTER)
+    // =========================================================================
+    const NAV_ITEMS = [
+      { catOm: '1. Walii Gala', catEn: '1. Overview', key: 'overview', labelOm: 'Cuunfaa Walii Galaa', labelEn: 'Dashboard Overview', icon: 'layout-dashboard' },
+      { catOm: '1. Walii Gala', catEn: '1. Overview', key: 'buusii_miseensaa_ledger', labelOm: '1A. Galmee Buusii Miseensaa', labelEn: '1A. Buusii Miseensaa Ledger', icon: 'heart-handshake' },
+      { catOm: '1. Walii Gala', catEn: '1. Overview', key: 'student_fees_ledger', labelOm: '1B. Kaffaltii Ji’aa Barattootaa', labelEn: '1B. Student Monthly Fees', icon: 'wallet' },
+      { catOm: '2. Barnoota', catEn: '2. Academics', key: 'halqaas', labelOm: 'Halqaalee (Circles)', labelEn: 'Halqaa Circles', icon: 'layers' },
+      { catOm: '2. Barnoota', catEn: '2. Academics', key: 'hifz_logger', labelOm: 'Hordoffii Hifzii (Sabaq)', labelEn: 'Hifz Logger', icon: 'book-open-check' },
+      { catOm: '2. Barnoota', catEn: '2. Academics', key: 'gradebook', labelOm: 'Qabxii & PDF Report Card', labelEn: 'Gradebook & Report Card', icon: 'clipboard-check' },
+      { catOm: '3. Galmee & Miseensota', catEn: '3. Registrations & People', key: 'separated_registrations', labelOm: 'Unkaalee Galmee (2)', labelEn: 'Separated Registration Forms', icon: 'user-plus' },
+      { catOm: '3. Galmee & Miseensota', catEn: '3. Registrations & People', key: 'buusii_members_directory', labelOm: 'Tarree Miseensota Deeggarsaa', labelEn: 'Support Members Directory', icon: 'users' },
+      { catOm: '3. Galmee & Miseensota', catEn: '3. Registrations & People', key: 'students_directory', labelOm: 'Tarree Barattoota Halqaa', labelEn: 'Academic Students Directory', icon: 'graduation-cap' },
+      { catOm: '4. Bulchiinsa & PDF', catEn: '4. Finance & PDF', key: 'finance_receipts', labelOm: 'Nagahee & Kaffaltii Galmeessi', labelEn: 'Record Payments & Receipts', icon: 'receipt' },
+      { catOm: '4. Bulchiinsa & PDF', catEn: '4. Finance & PDF', key: 'pdf_reports_center', labelOm: 'Gabaasa PDF Guutuu', labelEn: 'Data PDF Generation Center', icon: 'file-text' },
+      { catOm: '4. Bulchiinsa & PDF', catEn: '4. Finance & PDF', key: 'parent_portal', labelOm: 'Poortaalii Maatii & Miseensaa', labelEn: 'Parent & Member Portal', icon: 'shield-check' },
+      { catOm: '5. Qindaa’ina', catEn: '5. System', key: 'system_settings', labelOm: 'Qindaa’ina Sirnaa', labelEn: 'System Settings', icon: 'settings' },
+    ];
+
+    function renderPortalContent() {
+      const m = getMetrics();
+      const isAuditor = state.role === 'auditor';
+      const canVerify = ['admin', 'mudir', 'finance_officer'].includes(state.role);
+
+      if (state.activeRoute === 'overview') {
+        return `
+          <div class="space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div class="bg-white rounded-2xl border-2 border-amber-400/50 p-5">
+                <div class="text-[11px] font-extrabold uppercase text-amber-700">1A. Buusii Miseensaa (${state.selectedMonth})</div>
+                <div class="text-2xl font-extrabold text-[#0B192C] mt-1">${formatETB(m.buusiiVerified)}</div>
+                <div class="text-xs text-slate-600 mt-1">Karoora: ${formatETB(m.buusiiExpected)} • Hafe: <strong class="text-rose-700">${formatETB(m.buusiiRemaining)}</strong></div>
+                <div class="text-[11px] text-slate-500 mt-1">${m.activeMembersCount} Miseensota Deeggarsa Ji’aa</div>
+              </div>
+              <div class="bg-white rounded-2xl border-2 border-emerald-600/40 p-5">
+                <div class="text-[11px] font-extrabold uppercase text-emerald-800">1B. Kaffaltii Barattootaa (${state.selectedMonth})</div>
+                <div class="text-2xl font-extrabold text-[#0B192C] mt-1">${formatETB(m.studentFeeVerified)}</div>
+                <div class="text-xs text-slate-600 mt-1">Karoora: ${formatETB(m.studentFeeExpected)} • Hafe: <strong class="text-rose-700">${formatETB(m.studentFeeRemaining)}</strong></div>
+                <div class="text-[11px] text-slate-500 mt-1">${m.activeStudentsCount} Barattoota Halqaa</div>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 p-5">
+                <div class="text-[11px] font-bold uppercase text-slate-500">Pending Verification</div>
+                <div class="text-2xl font-extrabold text-amber-700 mt-1">${formatETB(m.buusiiPending + m.studentFeePending)}</div>
+                <div class="text-xs text-slate-500 mt-1">Buusii: ${formatETB(m.buusiiPending)} • Barataa: ${formatETB(m.studentFeePending)}</div>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 p-5">
+                <div class="text-[11px] font-bold uppercase text-slate-500">Total Verified Combined</div>
+                <div class="text-2xl font-extrabold text-[#0B192C] mt-1">${formatETB(m.combinedVerified)}</div>
+                <div class="text-xs text-slate-500 mt-1">${state.selectedMonth} ${state.selectedYear} A.L.I</div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-base font-extrabold text-[#0B192C]">Gabaasa PDF &amp; CSV Addaan Bahe (Buusii vs. Barattoota)</h2>
+                  <p class="text-xs text-slate-500">Generate print-ready A4 PDF statements with official Markazul Furqaan letterhead</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <select onchange="state.selectedMonth=this.value; saveState(); render();" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
+                    ${ETHIOPIAN_MONTHS.map(mo => `<option value="${mo}" ${state.selectedMonth === mo ? 'selected' : ''}>${mo}</option>`).join('')}
+                  </select>
+                  <button type="button" onclick="triggerBuusiiPdf()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0B192C] text-amber-400 text-xs font-bold">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i><span>Buusii PDF</span>
+                  </button>
+                  <button type="button" onclick="triggerStudentFeePdf()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i><span>Student Fee PDF</span>
+                  </button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <button type="button" onclick="state.activeRoute='buusii_miseensaa_ledger'; render();" class="p-4 rounded-xl bg-[#0B192C] text-amber-400 text-left font-bold text-xs">1A. Galmee Buusii Miseensaa →</button>
+                <button type="button" onclick="state.activeRoute='student_fees_ledger'; render();" class="p-4 rounded-xl bg-emerald-800 text-white text-left font-bold text-xs">1B. Kaffaltii Barattootaa →</button>
+                <button type="button" onclick="state.activeRoute='separated_registrations'; render();" class="p-4 rounded-xl border border-slate-200 bg-slate-50 text-[#0B192C] text-left font-bold text-xs">+ Unkaalee Galmee (2)</button>
+                <button type="button" onclick="state.activeRoute='pdf_reports_center'; render();" class="p-4 rounded-xl border border-slate-200 bg-slate-50 text-[#0B192C] text-left font-bold text-xs">+ Data PDF Center</button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+              <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-600">System Audit Log (${state.auditLogs.length})</h3>
+              <div class="divide-y divide-slate-100 text-xs">
+                ${state.auditLogs.slice(0, 7).map(l => `
+                  <div class="py-2.5 flex flex-wrap justify-between gap-2">
+                    <div><span class="font-mono font-bold text-[#0B192C]">${escapeHtml(l.action)}</span> — ${escapeHtml(l.target)}</div>
+                    <div class="text-slate-400 font-mono">${escapeHtml(l.actor)} (${escapeHtml(l.role)}) • ${escapeHtml(l.timestamp)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'buusii_miseensaa_ledger' || state.activeRoute === 'student_fees_ledger') {
+        const isStu = state.activeRoute === 'student_fees_ledger';
+        const rows = buildTrackLedgerRows(isStu ? 'student_fee' : 'buusii').filter(r => {
+          const q = state.ledgerSearch.trim().toLowerCase();
+          if (!q) return true;
+          const code = isStu ? r.record.studentId : r.record.memberId;
+          return r.record.fullName.toLowerCase().includes(q) || code.toLowerCase().includes(q);
+        });
+
+        return `
+          <div class="space-y-6">
+            <div class="bg-white rounded-2xl border-2 ${isStu ? 'border-emerald-600/40' : 'border-amber-400/50'} p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <span class="px-2.5 py-0.5 rounded ${isStu ? 'bg-emerald-800 text-white' : 'bg-[#0B192C] text-amber-400'} text-[10px] font-bold uppercase">
+                  ${isStu ? 'Track 1B • Student Monthly Fees / Tuition' : 'Track 1A • Buusii Miseensaa (Support Contributors)'}
+                </span>
+                <h2 class="text-xl font-extrabold text-[#0B192C] mt-1">
+                  ${isStu ? 'Galmee Kaffaltii Barnoota Ji’aa Barattootaa' : 'Galmee Buusii Miseensa Deeggarsa Ji’aa'} (${state.selectedMonth} ${state.selectedYear})
+                </h2>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select onchange="state.selectedMonth=this.value; saveState(); render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  ${ETHIOPIAN_MONTHS.map(mo => `<option value="${mo}" ${state.selectedMonth === mo ? 'selected' : ''}>${mo}</option>`).join('')}
+                </select>
+                <input type="text" value="${escapeHtml(state.ledgerSearch)}" oninput="state.ledgerSearch=this.value; render();" placeholder="Search ID or name..." class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <button type="button" onclick="${isStu ? 'triggerStudentFeePdf()' : 'triggerBuusiiPdf()'}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl ${isStu ? 'bg-emerald-800 text-white' : 'bg-[#0B192C] text-amber-400'} text-xs font-bold">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i><span>PDF Report</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="${isStu ? 'bg-emerald-900 text-amber-200' : 'bg-[#0B192C] text-amber-300'} uppercase">
+                  <tr>
+                    <th class="p-3.5">${isStu ? 'ST-ID' : 'BM-ID'}</th>
+                    <th class="p-3.5">Full Name</th>
+                    <th class="p-3.5">${isStu ? 'Program & Halqaa' : 'Category & Cycle'}</th>
+                    <th class="p-3.5">Expected</th>
+                    <th class="p-3.5">Verified Paid</th>
+                    <th class="p-3.5">Remaining</th>
+                    <th class="p-3.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${rows.map(r => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-3.5 font-mono font-bold">${escapeHtml(isStu ? r.record.studentId : r.record.memberId)}</td>
+                      <td class="p-3.5 font-bold text-[#0B192C]">${escapeHtml(r.record.fullName)}</td>
+                      <td class="p-3.5 text-slate-600">${escapeHtml(isStu ? `${r.record.programTrack} • ${r.record.halqa}` : `${r.record.memberTier} (${r.record.billingCycle})`)}</td>
+                      <td class="p-3.5 font-bold">${formatETB(r.expected)}</td>
+                      <td class="p-3.5 font-bold text-emerald-700">${formatETB(r.paid)}</td>
+                      <td class="p-3.5 font-bold text-rose-700">${formatETB(r.remaining)}</td>
+                      <td class="p-3.5">
+                        <span class="px-2.5 py-1 rounded-full font-bold ${r.remaining === 0 ? 'bg-emerald-100 text-emerald-800' : r.paid > 0 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}">
+                          ${escapeHtml(r.status)}
+                        </span>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'separated_registrations') {
+        return `
+          <div class="space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-xl font-extrabold text-[#0B192C]">Separated Registration Forms (Miseensa Deeggarsa Ji’aa vs. Student)</h2>
+                <p class="text-xs text-slate-500">Use dedicated forms so monthly support members (BM-ID) and academic students (ST-ID) never mix</p>
+              </div>
+              <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
+                <button type="button" onclick="state.internalRegTab='member_buusii'; render();" class="px-4 py-2 rounded-lg text-xs font-extrabold ${state.internalRegTab === 'member_buusii' ? 'bg-[#0B192C] text-amber-400' : 'text-slate-700'}">1. Miseensa Deeggarsa Ji’aa Form</button>
+                <button type="button" onclick="state.internalRegTab='student_admission'; render();" class="px-4 py-2 rounded-lg text-xs font-extrabold ${state.internalRegTab === 'student_admission' ? 'bg-emerald-800 text-white' : 'text-slate-700'}">2. Student Registration Form</button>
+              </div>
+            </div>
+
+            ${state.internalRegTab === 'member_buusii' ? `
+              <form onsubmit="submitInternalMemberForm(event)" class="bg-white rounded-2xl border-2 border-amber-400/50 p-6 space-y-4">
+                <h3 class="text-base font-extrabold text-[#0B192C]">Form A: Miseensa Deeggarsa Ji’aa Registration (Generates BM-ID)</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div><label class="block font-bold mb-1">Full Name *</label><input id="int-mem-name" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                  <div><label class="block font-bold mb-1">Phone Number *</label><input id="int-mem-phone" type="tel" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                  <div><label class="block font-bold mb-1">Category</label><select id="int-mem-tier" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="Supporter (Deeggaraa)">Supporter (Deeggaraa)</option><option value="Merchant (Daldalaa)">Merchant (Daldalaa)</option><option value="Teacher (Barsiisaa)">Teacher (Barsiisaa)</option><option value="Gov Employee">Gov Employee</option></select></div>
+                  <div><label class="block font-bold mb-1">Billing Cycle</label><select id="int-mem-cycle" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="monthly">monthly</option><option value="semi_annual">semi_annual</option><option value="annual">annual</option></select></div>
+                  <div><label class="block font-bold mb-1">Monthly Pledge (ETB) *</label><input id="int-mem-pledge" type="number" min="50" value="1000" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" /></div>
+                  <div><label class="block font-bold mb-1">City</label><input id="int-mem-city" type="text" value="Finfinnee" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="submit" ${isAuditor ? 'disabled' : ''} class="px-6 py-2.5 rounded-xl bg-[#0B192C] text-amber-400 text-xs font-bold disabled:opacity-50">+ Save Support Member (BM-ID)</button>
+                </div>
+              </form>
+            ` : `
+              <form onsubmit="submitInternalStudentForm(event)" class="bg-white rounded-2xl border-2 border-emerald-600/40 p-6 space-y-4">
+                <h3 class="text-base font-extrabold text-[#0B192C]">Form B: Academic Student Registration (Generates ST-ID)</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+                  <div><label class="block font-bold mb-1">Student Full Name *</label><input id="int-stu-name" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                  <div><label class="block font-bold mb-1">Program Track</label><select id="int-stu-track" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"><option value="Hifz (30 Juz)">Hifz (30 Juz)</option><option value="Qiraat & Tajweed">Qiraat &amp; Tajweed</option><option value="Tarbiyah & Arabic">Tarbiyah &amp; Arabic</option></select></div>
+                  <div><label class="block font-bold mb-1">Halqaa Circle</label><select id="int-stu-halqa" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">${state.halqaas.map(h => `<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)}</option>`).join('')}</select></div>
+                  <div><label class="block font-bold mb-1">Monthly Student Fee (ETB) *</label><input id="int-stu-fee" type="number" min="0" value="500" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" /></div>
+                  <div class="sm:col-span-2"><label class="block font-bold mb-1">Guardian Full Name *</label><input id="int-stu-guardian" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                  <div class="sm:col-span-2"><label class="block font-bold mb-1">Guardian Phone *</label><input id="int-stu-phone" type="tel" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" /></div>
+                </div>
+                <div class="flex justify-end">
+                  <button type="submit" ${isAuditor ? 'disabled' : ''} class="px-6 py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-bold disabled:opacity-50">+ Enroll Academic Student (ST-ID)</button>
+                </div>
+              </form>
+            `}
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+                <h3 class="text-sm font-extrabold text-[#0B192C]">Miseensota Deeggarsa Ji’aa Queue (${state.members.length})</h3>
+                ${state.members.map(mem => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div class="font-bold text-[#0B192C]">${escapeHtml(mem.fullName)} <span class="font-mono text-slate-400">(${escapeHtml(mem.memberId)})</span></div>
+                      <div class="text-slate-600">${escapeHtml(mem.memberTier)} • ${formatETB(mem.monthlyPledgeETB)}/mo</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-full font-bold ${mem.approvalStatus === 'Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(mem.approvalStatus)}</span>
+                      ${mem.approvalStatus !== 'Approved' && !isAuditor ? `<button type="button" onclick="approveMember('${mem.id}')" class="px-2.5 py-1 rounded bg-[#0B192C] text-amber-400 font-bold">Approve</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+                <h3 class="text-sm font-extrabold text-emerald-900">Student Admissions Queue (${state.students.length})</h3>
+                ${state.students.map(st => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div class="font-bold text-[#0B192C]">${escapeHtml(st.fullName)} <span class="font-mono text-slate-400">(${escapeHtml(st.studentId)})</span></div>
+                      <div class="text-slate-600">${escapeHtml(st.programTrack)} • Fee: ${formatETB(st.monthlyFeeETB)}/mo</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-full font-bold ${st.admissionStatus === 'Enrolled' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(st.admissionStatus)}</span>
+                      ${st.admissionStatus !== 'Enrolled' && !isAuditor ? `<button type="button" onclick="enrollStudent('${st.id}')" class="px-2.5 py-1 rounded bg-emerald-800 text-white font-bold">Enroll</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'finance_receipts') {
+        const isStuPay = state.payTrack === 'student_fee';
+        const list = isStuPay ? state.students : state.members;
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onsubmit="submitPaymentReceipt(event)" class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-6 space-y-3 h-fit">
+              <h2 class="text-base font-extrabold text-[#0B192C]">Record Payment (Separated Tracks)</h2>
+              <div>
+                <label class="block text-xs font-bold mb-1">1. Select Payment Track *</label>
+                <select onchange="changePayTrack(this.value)" class="w-full px-3 py-2 rounded-xl border-2 border-[#0B192C]/30 text-xs font-bold bg-white">
+                  <option value="buusii" ${state.payTrack === 'buusii' ? 'selected' : ''}>Buusii Miseensaa (Support BM-ID)</option>
+                  <option value="student_fee" ${state.payTrack === 'student_fee' ? 'selected' : ''}>Student Monthly Fee (Academic ST-ID)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1">2. Select ${isStuPay ? 'Academic Student' : 'Support Member'}</label>
+                <select id="pay-record-select" onchange="state.payRecordId=this.value;" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                  ${list.map(item => `
+                    <option value="${item.id}" ${state.payRecordId === item.id ? 'selected' : ''}>
+                      ${isStuPay ? `${item.studentId} - ${item.fullName} (${item.monthlyFeeETB} ETB)` : `${item.memberId} - ${item.fullName} (${item.monthlyPledgeETB} ETB)`}
+                    </option>
+                  `).join('')}
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Month</label>
+                  <select onchange="state.selectedMonth=this.value;" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                    ${ETHIOPIAN_MONTHS.map(mo => `<option value="${mo}" ${state.selectedMonth === mo ? 'selected' : ''}>${mo}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Amount (ETB)</label>
+                  <input id="pay-amount-input" type="number" min="1" required value="${escapeHtml(state.payAmount)}" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Bank / Method</label>
+                <select id="pay-method-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                  <option value="cbe">CBE</option><option value="awash">Awash</option><option value="hijra">Hijraa Bank</option>
+                  <option value="cbo">CBO</option><option value="siinqee">Siinqee Baank</option><option value="rammis">Rammis Bank</option>
+                  <option value="telebirr">Telebirr</option><option value="cash">Cash</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Transaction Reference</label>
+                <input id="pay-tx-input" type="text" placeholder="FT26337..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              </div>
+              <button type="submit" ${isAuditor ? 'disabled' : ''} class="w-full py-2.5 rounded-xl bg-[#0B192C] text-amber-400 font-bold text-xs disabled:opacity-50">
+                Save ${isStuPay ? 'Student Fee (SF)' : 'Buusii (BM)'} Receipt
+              </button>
+            </form>
+
+            <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-base font-extrabold text-[#0B192C]">Separated Payment Vouchers (BM vs. SF)</h3>
+                <div class="flex gap-2">
+                  <button type="button" onclick="triggerBuusiiPdf()" class="px-3 py-1.5 rounded-lg bg-[#0B192C] text-amber-400 text-xs font-bold">Buusii PDF</button>
+                  <button type="button" onclick="triggerStudentFeePdf()" class="px-3 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold">Student Fee PDF</button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-[#0B192C] text-amber-300 uppercase">
+                    <tr><th class="p-3">Receipt</th><th class="p-3">Track</th><th class="p-3">Payer</th><th class="p-3">Amount</th><th class="p-3">Status</th><th class="p-3">Action / PDF</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200">
+                    ${state.invoices.map(inv => `
+                      <tr>
+                        <td class="p-3 font-mono font-bold">${escapeHtml(inv.receiptNumber)}</td>
+                        <td class="p-3"><span class="px-2 py-0.5 rounded font-bold text-[10px] ${inv.track === 'student_fee' ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}">${inv.track === 'student_fee' ? 'Student Fee' : 'Buusii Miseensaa'}</span></td>
+                        <td class="p-3 font-semibold">${escapeHtml(inv.payerName)} <span class="font-mono text-slate-400">(${escapeHtml(inv.codeId)})</span></td>
+                        <td class="p-3 font-bold">${formatETB(inv.amountETB)}</td>
+                        <td class="p-3 uppercase font-bold">${escapeHtml(inv.status)}</td>
+                        <td class="p-3 flex items-center gap-1.5">
+                          ${inv.status === 'pending' && canVerify ? `<button type="button" onclick="verifyInvoice('${inv.id}')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">Verify</button>` : ''}
+                          <button type="button" onclick="printSingleReceiptPdf('${inv.id}')" class="px-2.5 py-1 rounded bg-[#0B192C] text-amber-400 font-bold">PDF</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'pdf_reports_center') {
+        return `
+          <div class="space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-xl font-extrabold text-[#0B192C]">Data PDF Generation Center (A4 Official Letterhead PDFs)</h2>
+                <p class="text-xs text-slate-500">Generate clean, print-ready A4 PDF documents with summary KPIs, tables, and signature blocks</p>
+              </div>
+              <select onchange="state.selectedMonth=this.value; saveState(); render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                ${ETHIOPIAN_MONTHS.map(mo => `<option value="${mo}" ${state.selectedMonth === mo ? 'selected' : ''}>${mo}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="bg-white rounded-2xl border-2 border-amber-400/50 p-6 space-y-4">
+                <h3 class="text-base font-extrabold text-[#0B192C]">01. Buusii Miseensaa Monthly Statement PDF</h3>
+                <p class="text-xs text-slate-600">Complete monthly pledge vs. verified collection statement for all Miseensa Deeggarsa Ji’aa (${state.selectedMonth} ${state.selectedYear}).</p>
+                <button type="button" onclick="triggerBuusiiPdf()" class="px-5 py-2.5 rounded-xl bg-[#0B192C] text-amber-400 text-xs font-bold">Generate Buusii PDF</button>
+              </div>
+              <div class="bg-white rounded-2xl border-2 border-emerald-600/40 p-6 space-y-4">
+                <h3 class="text-base font-extrabold text-[#0B192C]">02. Student Monthly Fees Statement PDF</h3>
+                <p class="text-xs text-slate-600">Separated monthly tuition fee statement for all academic Halqaa students (${state.selectedMonth} ${state.selectedYear}).</p>
+                <button type="button" onclick="triggerStudentFeePdf()" class="px-5 py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-bold">Generate Student Fee PDF</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'buusii_members_directory' || state.activeRoute === 'students_directory') {
+        const isStuDir = state.activeRoute === 'students_directory';
+        const items = isStuDir ? state.students : state.members;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-lg font-extrabold text-[#0B192C]">${isStuDir ? 'Academic Students Directory (ST-ID)' : 'Support Members Directory (BM-ID)'}</h2>
+              <button type="button" onclick="${isStuDir ? 'triggerStudentFeePdf()' : 'triggerBuusiiPdf()'}" class="px-3.5 py-2 rounded-xl ${isStuDir ? 'bg-emerald-800 text-white' : 'bg-[#0B192C] text-amber-400'} text-xs font-bold">Generate Directory PDF</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="${isStuDir ? 'bg-emerald-900 text-amber-200' : 'bg-[#0B192C] text-amber-300'} uppercase">
+                  <tr>
+                    <th class="p-3">${isStuDir ? 'ST-ID' : 'BM-ID'}</th>
+                    <th class="p-3">Full Name</th>
+                    <th class="p-3">${isStuDir ? 'Program & Halqaa' : 'Category & Cycle'}</th>
+                    <th class="p-3">${isStuDir ? 'Monthly Fee' : 'Monthly Pledge'}</th>
+                    <th class="p-3">Phone</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${items.map(it => `
+                    <tr>
+                      <td class="p-3 font-mono font-bold">${escapeHtml(isStuDir ? it.studentId : it.memberId)}</td>
+                      <td class="p-3 font-bold text-[#0B192C]">${escapeHtml(it.fullName)}</td>
+                      <td class="p-3">${escapeHtml(isStuDir ? `${it.programTrack} • ${it.halqa}` : `${it.memberTier} (${it.billingCycle})`)}</td>
+                      <td class="p-3 font-bold">${formatETB(isStuDir ? it.monthlyFeeETB : it.monthlyPledgeETB)}</td>
+                      <td class="p-3 font-mono">${escapeHtml(isStuDir ? it.guardianPhone : it.phoneNumber)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'halqaas') {
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            ${state.halqaas.map(h => {
+              const pct = Math.min(100, Math.round((h.enrolledCount / Math.max(1, h.capacity)) * 100));
+              return `
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                  <div class="flex justify-between text-xs"><span class="font-mono font-bold px-2.5 py-1 rounded bg-[#0B192C] text-amber-400">${escapeHtml(h.code)}</span><span>${escapeHtml(h.scheduleLabel)}</span></div>
+                  <div><h3 class="text-lg font-extrabold text-[#0B192C]">${escapeHtml(h.name)}</h3><p class="text-xs text-slate-600">${escapeHtml(h.ustazName)}</p></div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-[#0B192C]" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'hifz_logger') {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <h2 class="text-lg font-extrabold text-[#0B192C]">Daily Hifz Progress Logs (Sabaq / Sabqi / Manzil)</h2>
+            <div class="space-y-3">
+              ${state.hifzLogs.map(l => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap justify-between gap-2 text-xs">
+                  <div><strong>${escapeHtml(l.studentName)}</strong> — ${escapeHtml(l.sabaqSurah)} (Sabaq: ${l.sabaqPages}p, Sabqi: ${l.sabqiJuz}J, Manzil: ${l.manzilJuz}J)</div>
+                  <span class="px-2.5 py-1 rounded-full font-bold bg-amber-100 text-amber-800">${escapeHtml(l.quality)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'gradebook') {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <h2 class="text-lg font-extrabold text-[#0B192C]">Gradebook &amp; Official PDF Report Cards</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#0B192C] text-amber-300 uppercase">
+                  <tr><th class="p-3">Student</th><th class="p-3">Subject</th><th class="p-3">Continuous (40%)</th><th class="p-3">Final (60%)</th><th class="p-3">Total</th><th class="p-3">Report Card PDF</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${state.grades.map(g => `
+                    <tr>
+                      <td class="p-3 font-bold">${escapeHtml(g.studentName)}</td>
+                      <td class="p-3">${escapeHtml(g.subject)}</td>
+                      <td class="p-3">${g.continuous40}</td>
+                      <td class="p-3">${g.final60}</td>
+                      <td class="p-3 font-extrabold">${g.continuous40 + g.final60}%</td>
+                      <td class="p-3"><button type="button" onclick="printReportCardPdf('${g.id}')" class="px-2.5 py-1 rounded bg-[#0B192C] text-amber-400 font-bold">PDF Card</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeRoute === 'parent_portal') {
+        const isMemPortal = state.parentPortalTrack === 'member';
+        const activeMem = state.members.find(x => x.id === state.selectedMemberPortalId) || state.members[0];
+        const activeStu = state.students.find(x => x.id === state.selectedStudentPortalId) || state.students[0];
+        const relInvs = state.invoices.filter(i => isMemPortal ? (i.track === 'buusii' && i.recordId === activeMem?.id) : (i.track === 'student_fee' && i.recordId === activeStu?.id));
+
+        return `
+          <div class="space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-3">
+              <div class="inline-flex p-1 rounded-xl bg-slate-100 gap-1">
+                <button type="button" onclick="state.parentPortalTrack='member'; render();" class="px-4 py-2 rounded-lg text-xs font-bold ${isMemPortal ? 'bg-[#0B192C] text-amber-400' : 'text-slate-700'}">Miseensa Deeggarsa Ji’aa Portal</button>
+                <button type="button" onclick="state.parentPortalTrack='student'; render();" class="px-4 py-2 rounded-lg text-xs font-bold ${!isMemPortal ? 'bg-emerald-800 text-white' : 'text-slate-700'}">Student &amp; Parent Academic Portal</button>
+              </div>
+              ${isMemPortal ? `
+                <select onchange="state.selectedMemberPortalId=this.value; render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  ${state.members.map(x => `<option value="${x.id}" ${activeMem?.id === x.id ? 'selected' : ''}>${escapeHtml(x.memberId)} - ${escapeHtml(x.fullName)}</option>`).join('')}
+                </select>
+              ` : `
+                <select onchange="state.selectedStudentPortalId=this.value; render();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  ${state.students.map(x => `<option value="${x.id}" ${activeStu?.id === x.id ? 'selected' : ''}>${escapeHtml(x.studentId)} - ${escapeHtml(x.fullName)}</option>`).join('')}
+                </select>
+              `}
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+              <h3 class="text-base font-extrabold text-[#0B192C]">Official PDF Receipts (${relInvs.length})</h3>
+              ${relInvs.map(inv => `
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex justify-between items-center text-xs">
+                  <div><strong>${escapeHtml(inv.receiptNumber)}</strong> • ${escapeHtml(inv.ethiopianMonth)} ${inv.ethiopianYear} • ${formatETB(inv.amountETB)}</div>
+                  <button type="button" onclick="printSingleReceiptPdf('${inv.id}')" class="px-3 py-1 rounded bg-[#0B192C] text-amber-400 font-bold">Download PDF</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 max-w-2xl space-y-4">
+          <h2 class="text-lg font-extrabold text-[#0B192C]">System Settings &amp; Local Data Management</h2>
+          <p class="text-xs text-slate-600">All registrations, payments, and updates are automatically persisted in your browser storage.</p>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <button type="button" onclick="resetDemoData()" class="px-4 py-2.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100">Reset Demo Data to Defaults</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPortalShell() {
+      const om = state.lang === 'om';
+      const categories = [...new Set(NAV_ITEMS.map(i => om ? i.catOm : i.catEn))];
+
+      return `
+        <div class="min-h-screen bg-slate-50 text-slate-900 flex">
+          <!-- Sidebar -->
+          <aside class="hidden lg:block w-68 shrink-0 bg-[#0B192C] text-slate-200">
+            <div class="sticky top-0 h-screen flex flex-col">
+              <div class="h-16 px-4 flex items-center gap-2.5 border-b border-white/10">
+                <div class="w-8 h-8 rounded-lg bg-amber-400 text-[#0B192C] font-extrabold flex items-center justify-center text-sm">AF</div>
+                <div>
+                  <div class="text-sm font-extrabold text-white">ALFURQAAN OS</div>
+                  <div class="text-[10px] text-amber-300 uppercase font-semibold">${escapeHtml(state.role)} portal</div>
+                </div>
+              </div>
+              <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+                ${categories.map(cat => `
+                  <div class="space-y-1">
+                    <div class="px-2.5 text-[10px] font-bold uppercase tracking-wider text-amber-400/90 mb-1.5">${escapeHtml(cat)}</div>
+                    ${NAV_ITEMS.filter(i => (om ? i.catOm : i.catEn) === cat).map(item => {
+                      const active = state.activeRoute === item.key;
+                      return `
+                        <button type="button" onclick="state.activeRoute='${item.key}'; render();" class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-xs font-semibold transition ${active ? 'bg-amber-400 text-[#0B192C] shadow-xs' : 'text-slate-300 hover:bg-white/10 hover:text-white'}">
+                          <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-[#0B192C]' : 'text-amber-400'}"></i>
+                          <span class="truncate">${escapeHtml(om ? item.labelOm : item.labelEn)}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                `).join('')}
+              </nav>
+              <div class="p-3 border-t border-white/10 space-y-1.5">
+                <button type="button" onclick="state.viewMode='public'; saveState(); render();" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white">
+                  <i data-lucide="arrow-up-right" class="w-4 h-4 text-amber-400"></i>
+                  <span>${om ? 'Marsariitii Uummataa' : 'Public Website'}</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main Content -->
+          <div class="flex-1 min-w-0 flex flex-col">
+            <header class="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+              <div class="truncate">
+                <div class="text-sm sm:text-base font-extrabold text-[#0B192C] truncate">Markazul Furqaan — ${escapeHtml(state.activeRoute.replace(/_/g, ' ').toUpperCase())}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(state.userName)} (${escapeHtml(state.userEmail)}) • Role: <strong class="text-[#0B192C] uppercase">${escapeHtml(state.role)}</strong></div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="state.viewMode='public'; saveState(); render();" class="lg:hidden px-3 py-1.5 rounded-lg bg-[#0B192C] text-amber-400 text-xs font-bold">Public Site</button>
+                <button type="button" onclick="toggleLang()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100">
+                  <i data-lucide="globe" class="w-3.5 h-3.5"></i><span>${om ? 'OM' : 'EN'}</span>
+                </button>
+                <button type="button" onclick="openLoginModal()" class="px-3 py-1 rounded-full bg-[#0B192C] text-amber-400 text-xs font-bold">${escapeHtml(state.role.toUpperCase())}</button>
+              </div>
+            </header>
+
+            <!-- Mobile Horizontal Route Bar -->
+            <div class="lg:hidden bg-white border-b border-slate-200 px-4 py-2 flex gap-2 overflow-x-auto">
+              ${NAV_ITEMS.map(item => `
+                <button type="button" onclick="state.activeRoute='${item.key}'; render();" class="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${state.activeRoute === item.key ? 'bg-[#0B192C] text-amber-400' : 'bg-slate-100 text-slate-700'}">
+                  ${escapeHtml(om ? item.labelOm : item.labelEn)}
+                </button>
+              `).join('')}
+            </div>
+
+            <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+              ${renderPortalContent()}
+            </main>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. PORTAL ACTION HANDLERS
+    // =========================================================================
+    function toggleLang() {
+      state.lang = state.lang === 'om' ? 'en' : 'om';
+      saveState();
+      render();
+    }
+
+    function submitInternalMemberForm(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('int-mem-name').value.trim();
+      const phoneNumber = document.getElementById('int-mem-phone').value.trim();
+      if (!fullName || !phoneNumber) return;
+      const saved = {
+        id: `mem-${Date.now()}`,
+        memberId: `BM-${String(state.members.length + 1).padStart(3, '0')}`,
+        fullName,
+        phoneNumber,
+        email: '',
+        memberTier: document.getElementById('int-mem-tier').value,
+        billingCycle: document.getElementById('int-mem-cycle').value,
+        monthlyPledgeETB: Math.max(0, Number(document.getElementById('int-mem-pledge').value) || 0),
+        preferredBank: 'CBE',
+        status: 'active',
+        approvalStatus: 'Approved',
+        city: document.getElementById('int-mem-city').value.trim() || 'Finfinnee',
+        subCityOrKebele: '',
+      };
+      state.members.unshift(saved);
+      pushAudit('REGISTER_BUUSII_MEMBER', `${saved.memberId} - ${saved.fullName}`);
+      saveState();
+      render();
+      showToast(`Registered Support Member ${saved.fullName} (${saved.memberId}).`);
+    }
+
+    function submitInternalStudentForm(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('int-stu-name').value.trim();
+      const guardianPhone = document.getElementById('int-stu-phone').value.trim();
+      if (!fullName || !guardianPhone) return;
+      const saved = {
+        id: `stu-${Date.now()}`,
+        studentId: `ST-${String(state.students.length + 1).padStart(3, '0')}`,
+        fullName,
+        gender: 'Male',
+        age: 12,
+        programTrack: document.getElementById('int-stu-track').value,
+        halqa: document.getElementById('int-stu-halqa').value,
+        shift: 'Subhii (Morning)',
+        currentJuz: 1,
+        monthlyFeeETB: Math.max(0, Number(document.getElementById('int-stu-fee').value) || 0),
+        status: 'active',
+        admissionStatus: 'Enrolled',
+        guardianName: document.getElementById('int-stu-guardian').value.trim() || fullName,
+        guardianPhone,
+        city: 'Finfinnee',
+      };
+      state.students.unshift(saved);
+      pushAudit('REGISTER_ACADEMIC_STUDENT', `${saved.studentId} - ${saved.fullName}`);
+      saveState();
+      render();
+      showToast(`Enrolled Student ${saved.fullName} (${saved.studentId}).`);
+    }
+
+    function approveMember(id) {
+      state.members = state.members.map(m => m.id === id ? { ...m, approvalStatus: 'Approved' } : m);
+      pushAudit('APPROVE_BUUSII_MEMBER', id);
+      saveState();
+      render();
+      showToast('Support Member approved.');
+    }
+
+    function enrollStudent(id) {
+      state.students = state.students.map(s => s.id === id ? { ...s, admissionStatus: 'Enrolled' } : s);
+      pushAudit('ENROLL_STUDENT', id);
+      saveState();
+      render();
+      showToast('Student admission enrolled.');
+    }
+
+    function changePayTrack(track) {
+      state.payTrack = track;
+      if (track === 'student_fee') {
+        state.payRecordId = state.students[0]?.id || '';
+        state.payAmount = String(state.students[0]?.monthlyFeeETB || 500);
+      } else {
+        state.payRecordId = state.members[0]?.id || '';
+        state.payAmount = String(state.members[0]?.monthlyPledgeETB || 1000);
+      }
+      render();
+    }
+
+    function submitPaymentReceipt(e) {
+      e.preventDefault();
+      const isStu = state.payTrack === 'student_fee';
+      const recId = document.getElementById('pay-record-select').value;
+      const target = isStu ? state.students.find(s => s.id === recId) : state.members.find(m => m.id === recId);
+      if (!target) return;
+      const amt = Math.max(1, Number(document.getElementById('pay-amount-input').value) || 0);
+      const txRef = document.getElementById('pay-tx-input').value.trim() || `TX-${Date.now().toString().slice(-6)}`;
+      const prefix = isStu ? 'SF' : 'BM';
+      const seq = state.invoices.filter(i => i.track === state.payTrack).length + 1;
+      const receiptNumber = `${prefix}-${state.selectedYear}-${String(seq).padStart(3, '0')}`;
+
+      state.invoices.unshift({
+        id: `inv-${Date.now()}`,
+        receiptNumber,
+        track: state.payTrack,
+        recordId: target.id,
+        codeId: isStu ? target.studentId : target.memberId,
+        payerName: target.fullName,
+        ethiopianMonth: state.selectedMonth,
+        ethiopianYear: state.selectedYear,
+        expectedAmountETB: isStu ? target.monthlyFeeETB : target.monthlyPledgeETB,
+        amountETB: amt,
+        paymentMethod: document.getElementById('pay-method-select').value,
+        transactionReference: txRef,
+        status: 'verified',
+        paymentDate: new Date().toISOString().split('T')[0],
+        verifiedBy: state.userName,
+        recordedBy: state.userName,
+      });
+      pushAudit(isStu ? 'RECORD_STUDENT_FEE' : 'RECORD_BUUSII_MISEENSAA', `${receiptNumber} (${formatETB(amt)})`);
+      saveState();
+      render();
+      showToast(`Receipt ${receiptNumber} recorded (${formatETB(amt)}).`);
+    }
+
+    function verifyInvoice(id) {
+      state.invoices = state.invoices.map(i => i.id === id ? { ...i, status: 'verified', verifiedBy: state.userName } : i);
+      pushAudit('VERIFY_INVOICE', id);
+      saveState();
+      render();
+      showToast('Receipt verified.');
+    }
+
+    function printSingleReceiptPdf(id) {
+      const inv = state.invoices.find(i => i.id === id);
+      if (!inv) return;
+      const isStu = inv.track === 'student_fee';
+      generateInstitutionalPdfReport({
+        title: isStu ? 'Nagahee Kaffaltii Barnoota Ji’aa Barataa (Student Fee Receipt)' : 'Nagahee Buusii Miseensa Deeggarsa Ji’aa (Buusii Receipt)',
+        subtitle: isStu ? 'Academic Student Monthly Tuition Voucher' : 'Monthly Support Member Contribution Voucher',
+        documentCode: inv.receiptNumber,
+        periodLabel: `${inv.ethiopianMonth} ${inv.ethiopianYear} A.L.I`,
+        preparedBy: inv.verifiedBy || inv.recordedBy || state.userName,
+        kpis: [
+          { label: 'ID Code', value: inv.codeId },
+          { label: 'Amount Paid', value: formatETB(inv.amountETB) },
+          { label: 'Method', value: inv.paymentMethod.toUpperCase() },
+          { label: 'Status', value: inv.status.toUpperCase() },
+        ],
+        columns: ['Receipt Field', 'Official Record Detail'],
+        rows: [
+          ['Receipt Number', inv.receiptNumber],
+          ['Ledger Track', isStu ? 'Student Monthly Fee (Tuition)' : 'Buusii Miseensaa (Support)'],
+          [isStu ? 'Student Name' : 'Member Name', `${inv.payerName} (${inv.codeId})`],
+          ['Billing Period', `${inv.ethiopianMonth} ${inv.ethiopianYear} A.L.I`],
+          ['Expected Monthly Amount', formatETB(inv.expectedAmountETB)],
+          ['Amount Received', formatETB(inv.amountETB)],
+          ['Bank Channel & Reference', `${inv.paymentMethod.toUpperCase()} — ${inv.transactionReference}`],
+          ['Date', inv.paymentDate],
+        ],
+      });
+    }
+
+    function printReportCardPdf(id) {
+      const g = state.grades.find(x => x.id === id);
+      if (!g) return;
+      const total = g.continuous40 + g.final60;
+      generateInstitutionalPdfReport({
+        title: 'Official Academic Transcript & Report Card',
+        subtitle: `${g.studentName} — ${g.halqa}`,
+        documentCode: `RC-${g.studentId.toUpperCase()}-${state.selectedYear}`,
+        periodLabel: `${state.selectedMonth} ${state.selectedYear} A.L.I`,
+        preparedBy: state.userName,
+        kpis: [
+          { label: 'Continuous (40%)', value: `${g.continuous40} / 40` },
+          { label: 'Final (60%)', value: `${g.final60} / 60` },
+          { label: 'Cumulative Score', value: `${total}%` },
+        ],
+        columns: ['Component', 'Score', 'Max'],
+        rows: [
+          ['Continuous Hifz & Tajweed', String(g.continuous40), '40'],
+          ['Final Examination', String(g.final60), '60'],
+          ['Final Result', `${total}%`, '100'],
+        ],
+      });
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = getDefaultState();
+      saveState();
+      render();
+      showToast('Demo data restored to clean defaults.');
+    }
+
+    // =========================================================================
+    // 8. MAIN RENDER LOOP
+    // =========================================================================
+    function render() {
+      const root = document.getElementById('app');
+      root.innerHTML = state.viewMode === 'public' ? renderPublicWebsite() : renderPortalShell();
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+    });
+  </script>
+</body>
+</html>

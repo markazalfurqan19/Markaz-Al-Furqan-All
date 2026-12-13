@@ -56,8 +56,8 @@ service cloud.firestore {
       return hasRole(['super_admin', 'director', 'accountant']);
     }
 
-    function isKafalatOfficer() {
-      return hasRole(['super_admin', 'director', 'kafalat_officer']);
+    function isSponsorshipOfficer() {
+      return hasRole(['super_admin', 'director', 'sponsorship_officer']);
     }
 
     function isLibrarian() {
@@ -66,6 +66,14 @@ service cloud.firestore {
 
     function isGuardian() {
       return isActiveUser() && userDoc().role == 'guardian';
+    }
+
+    function isStudentUser() {
+      return isActiveUser() && userDoc().role == 'student';
+    }
+
+    function isSupportOperator() {
+      return isActiveUser() && userDoc().role == 'support_operator';
     }
 
     function isAuditor() {
@@ -80,7 +88,7 @@ service cloud.firestore {
         'muallim',
         'examiner',
         'accountant',
-        'kafalat_officer',
+        'sponsorship_officer',
         'librarian'
       ]);
     }
@@ -93,7 +101,7 @@ service cloud.firestore {
     }
 
     function isLinkedStudent(studentId) {
-      return isGuardian() &&
+      return (isGuardian() || isStudentUser()) &&
              'linkedStudentIds' in userDoc() &&
              studentId in userDoc().linkedStudentIds;
     }
@@ -104,6 +112,10 @@ service cloud.firestore {
 
     function isPositiveNumber(val) {
       return (val is int || val is float) && val >= 0;
+    }
+
+    function isValidId(val) {
+      return val is string && val.size() >= 1 && val.size() <= 128 && val.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     // ===============================================================
@@ -134,8 +146,21 @@ service cloud.firestore {
         ) ||
         (
           request.resource.data.uid == userId &&
-          request.resource.data.role == 'guardian' &&
+          request.resource.data.role in [
+            'director',
+            'registrar',
+            'muallim',
+            'examiner',
+            'accountant',
+            'sponsorship_officer',
+            'librarian',
+            'guardian',
+            'auditor',
+            'student',
+            'support_operator'
+          ] &&
           request.resource.data.active == true &&
+          request.resource.data.get('roleAssignedByAdmin', false) == false &&
           isValidString(request.resource.data.displayName, 1, 120) &&
           isValidString(request.resource.data.email, 3, 180)
         )
@@ -145,16 +170,37 @@ service cloud.firestore {
         isSuperAdmin() ||
         (
           isManagement() &&
+          resource.data.role != 'super_admin' &&
           request.resource.data.role != 'super_admin'
         ) ||
         (
           request.auth.uid == userId &&
           request.resource.data.uid == resource.data.uid &&
-          request.resource.data.role == resource.data.role &&
           request.resource.data.active == resource.data.active &&
           request.resource.data.get('assignedHalaqahIds', []) == resource.data.get('assignedHalaqahIds', []) &&
           request.resource.data.get('linkedStudentIds', []) == resource.data.get('linkedStudentIds', []) &&
-          isValidString(request.resource.data.displayName, 1, 120)
+          request.resource.data.get('roleAssignedByAdmin', false) == resource.data.get('roleAssignedByAdmin', false) &&
+          isValidString(request.resource.data.displayName, 1, 120) &&
+          (
+            request.resource.data.role == resource.data.role ||
+            (
+              resource.data.role != 'super_admin' &&
+              resource.data.get('roleAssignedByAdmin', false) == false &&
+              request.resource.data.role in [
+                'director',
+                'registrar',
+                'muallim',
+                'examiner',
+                'accountant',
+                'sponsorship_officer',
+                'librarian',
+                'guardian',
+                'auditor',
+                'student',
+                'support_operator'
+              ]
+            )
+          )
         )
       );
 
@@ -166,30 +212,33 @@ service cloud.firestore {
     // ===============================================================
     match /students/{studentId} {
       allow read: if isAuthenticated() && (
-        hasRole(['super_admin', 'director', 'registrar', 'examiner', 'accountant', 'kafalat_officer', 'librarian', 'auditor']) ||
+        hasRole(['super_admin', 'director', 'registrar', 'examiner', 'accountant', 'sponsorship_officer', 'librarian', 'auditor']) ||
         isAssignedHalaqah(resource.data.get('halaqahId', '')) ||
         isLinkedStudent(studentId)
       );
 
       allow create: if isRegistrar() &&
-        isValidString(request.resource.data.code, 8, 32) &&
-        request.resource.data.code.matches('^AFQ-[0-9]{4}-[0-9]{6}$') &&
+        isValidString(request.resource.data.code, 7, 32) &&
+        request.resource.data.code.matches('^[A-Z]{2,6}-[0-9]{4}-[0-9]{4,6}$') &&
         isValidString(request.resource.data.fullName, 2, 120) &&
         request.resource.data.gender in ['male', 'female'] &&
         request.resource.data.track in ['full_hifz', 'part_time_hifz', 'nazirah_tajweed', 'islamic_studies'] &&
         request.resource.data.status in ['active', 'pending', 'suspended', 'withdrawn', 'graduated', 'archived'] &&
         isValidString(request.resource.data.guardianName, 2, 120) &&
-        isValidString(request.resource.data.guardianPhone, 6, 32);
+        isValidString(request.resource.data.guardianPhone, 6, 32) &&
+        (!('photoUrl' in request.resource.data) || isValidString(request.resource.data.photoUrl, 0, 760000));
 
       allow update: if (
         (isRegistrar() &&
           isValidString(request.resource.data.fullName, 2, 120) &&
-          request.resource.data.status in ['active', 'pending', 'suspended', 'withdrawn', 'graduated', 'archived']) ||
+          request.resource.data.status in ['active', 'pending', 'suspended', 'withdrawn', 'graduated', 'archived'] &&
+          (!('photoUrl' in request.resource.data) || isValidString(request.resource.data.photoUrl, 0, 760000))) ||
         (isMuallim() &&
           isAssignedHalaqah(resource.data.get('halaqahId', '')) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentSurah', 'juzLevel', 'updatedAt', 'updatedBy'])) ||
-        (isKafalatOfficer() &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kafalatEligible', 'sponsorId', 'updatedAt', 'updatedBy']))
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentSurah', 'juzLevel', 'expectedCompletionDate', 'updatedAt', 'updatedBy']) &&
+          (!('expectedCompletionDate' in request.resource.data) || isValidString(request.resource.data.expectedCompletionDate, 0, 20))) ||
+        (isSponsorshipOfficer() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sponsorshipEligible', 'sponsorId', 'updatedAt', 'updatedBy']))
       );
 
       allow delete: if false; // Archive only; never hard-delete student records
@@ -199,7 +248,7 @@ service cloud.firestore {
     // Guardians
     // ===============================================================
     match /guardians/{guardianId} {
-      allow read: if isRegistrar() || isAccountant() || isKafalatOfficer() || isAuditor() ||
+      allow read: if isRegistrar() || isAccountant() || isSponsorshipOfficer() || isAuditor() ||
         (isGuardian() && resource.data.get('email', '') == request.auth.token.email);
       allow create, update: if isRegistrar() &&
         isValidString(request.resource.data.fullName, 2, 120) &&
@@ -214,7 +263,8 @@ service cloud.firestore {
       allow read: if isStaffAny() || isAuditor();
       allow create, update: if isManagement() &&
         isValidString(request.resource.data.staffCode, 2, 40) &&
-        isValidString(request.resource.data.fullName, 2, 120);
+        isValidString(request.resource.data.fullName, 2, 120) &&
+        (!('photoUrl' in request.resource.data) || isValidString(request.resource.data.photoUrl, 0, 760000));
       allow delete: if false;
     }
 
@@ -230,6 +280,51 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Branches / Departments (Dameelee)
+    // ===============================================================
+    match /branches/{branchId} {
+      allow read: if isStaffAny() || isAuditor() || isGuardian();
+      allow create, update: if isRegistrar() &&
+        isValidString(request.resource.data.code, 1, 40) &&
+        isValidString(request.resource.data.name, 2, 120) &&
+        isPositiveNumber(request.resource.data.studentLimit) &&
+        isPositiveNumber(request.resource.data.teacherLimit) &&
+        request.resource.data.status in ['active', 'inactive', 'archived'];
+      allow delete: if isManagement();
+    }
+
+    // ===============================================================
+    // Subjects / Courses (Barnoota)
+    // ===============================================================
+    match /subjects/{subjectId} {
+      allow read: if isStaffAny() || isAuditor() || isGuardian();
+      allow create, update: if (isRegistrar() || isExaminer()) &&
+        isValidString(request.resource.data.subjectCode, 1, 40) &&
+        isValidString(request.resource.data.name, 2, 140) &&
+        isPositiveNumber(request.resource.data.hoursPerWeek) &&
+        isPositiveNumber(request.resource.data.scoreWeightPct) &&
+        request.resource.data.scoreWeightPct <= 100;
+      allow delete: if isManagement();
+    }
+
+    // ===============================================================
+    // Teacher Evaluations (Madaallii Barsiisaa)
+    // ===============================================================
+    match /teacherEvaluations/{evaluationId} {
+      allow read: if isStaffAny() || isAuditor();
+      allow create, update: if (isManagement() || isExaminer()) &&
+        isValidString(request.resource.data.staffId, 1, 128) &&
+        isValidString(request.resource.data.date, 8, 20) &&
+        isPositiveNumber(request.resource.data.lessonPrepScore) &&
+        isPositiveNumber(request.resource.data.teachingMethodScore) &&
+        isPositiveNumber(request.resource.data.studentTrackingScore) &&
+        isPositiveNumber(request.resource.data.punctualityScore) &&
+        isPositiveNumber(request.resource.data.totalScore) &&
+        isValidString(request.resource.data.evaluatorName, 1, 120);
+      allow delete: if isManagement();
+    }
+
+    // ===============================================================
     // Attendance (Students & Staff)
     // ===============================================================
     match /attendance/{attendanceId} {
@@ -241,14 +336,38 @@ service cloud.firestore {
         isRegistrar() ||
         (isMuallim() &&
           request.resource.data.recordType == 'student' &&
-          isAssignedHalaqah(request.resource.data.get('halaqahId', '')))
+          isAssignedHalaqah(request.resource.data.get('halaqahId', ''))) ||
+        (request.resource.data.get('qrVerified', false) == true &&
+          isValidString(request.resource.data.get('sessionToken', ''), 12, 160) &&
+          exists(/databases/$(database)/documents/attendanceSessions/$(request.resource.data.sessionToken)) &&
+          get(/databases/$(database)/documents/attendanceSessions/$(request.resource.data.sessionToken)).data.active == true &&
+          (
+            (isStaffAny() && request.resource.data.recordType == 'staff') ||
+            (isGuardian() && request.resource.data.recordType == 'student' && isLinkedStudent(request.resource.data.targetId))
+          ))
       ) &&
         request.resource.data.recordType in ['student', 'staff'] &&
-        request.resource.data.status in ['Present', 'Absent', 'Late', 'Excused'] &&
+        request.resource.data.status in ['Present', 'Absent', 'Late', 'Excused', 'Left Early'] &&
         isValidString(request.resource.data.targetName, 1, 120) &&
         isValidString(request.resource.data.date, 8, 20);
 
       allow delete: if false;
+    }
+
+    // ===============================================================
+    // Daily Attendance QR Sessions
+    // ===============================================================
+    match /attendanceSessions/{sessionId} {
+      allow read: if isStaffAny() || isGuardian() || isAuditor();
+
+      allow create, update: if (isRegistrar() || isMuallim()) &&
+        isValidString(request.resource.data.token, 12, 160) &&
+        isValidString(request.resource.data.date, 8, 20) &&
+        request.resource.data.session in ['fajr', 'morning', 'afternoon', 'maghrib', 'full_day'] &&
+        request.resource.data.recordType in ['student', 'staff'] &&
+        request.resource.data.active is bool;
+
+      allow delete: if isManagement();
     }
 
     // ===============================================================
@@ -274,6 +393,36 @@ service cloud.firestore {
           request.resource.data.studentId == resource.data.studentId)
       ) &&
         request.resource.data.grade in ['Mumtaz', 'Jayyid Jiddan', 'Jayyid', 'Maqbul', 'Needs Revision'];
+
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Daily Hifz Surah/Ayah Goals
+    // ===============================================================
+    match /hifzGoals/{goalId} {
+      allow read: if isRegistrar() || isExaminer() || isAuditor() ||
+        (isMuallim() && isAssignedHalaqah(resource.data.get('halaqahId', ''))) ||
+        isLinkedStudent(resource.data.studentId);
+
+      allow create: if (
+        isManagement() ||
+        (isMuallim() && isAssignedHalaqah(request.resource.data.get('halaqahId', '')))
+      ) &&
+        isValidString(request.resource.data.studentId, 1, 128) &&
+        isValidString(request.resource.data.date, 8, 20) &&
+        isValidString(request.resource.data.targetSurah, 1, 80) &&
+        isPositiveNumber(request.resource.data.targetAyahFrom) &&
+        isPositiveNumber(request.resource.data.targetAyahTo) &&
+        request.resource.data.status in ['active', 'achieved'];
+
+      allow update: if (
+        isManagement() ||
+        (isMuallim() &&
+          isAssignedHalaqah(resource.data.get('halaqahId', '')) &&
+          request.resource.data.studentId == resource.data.studentId)
+      ) &&
+        request.resource.data.status in ['active', 'achieved'];
 
       allow delete: if false;
     }
@@ -330,10 +479,10 @@ service cloud.firestore {
       allow read: if isAccountant() || isAuditor() || isLinkedStudent(resource.data.studentId);
 
       allow create: if isAccountant() &&
-        request.resource.data.receiptNo.matches('^AFQ-RCP-[0-9]{4}-[0-9]{6}$') &&
+        request.resource.data.receiptNo.matches('^[A-Z]{2,6}-RCP-([0-9]{4}-)?[0-9]{4,6}$') &&
         isPositiveNumber(request.resource.data.amountETB) &&
         request.resource.data.amountETB > 0 &&
-        request.resource.data.method in ['cash', 'bank', 'mobile'] &&
+        request.resource.data.method in ['cash', 'bank', 'mobile', 'chapa', 'telebirr', 'stripe', 'paypal'] &&
         request.resource.data.reversalStatus == 'active';
 
       // Receipts cannot be altered except for formal void/reversal with reason and approver
@@ -350,11 +499,11 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // Kafalat & Sponsorship
+    // Sponsorship & Care
     // ===============================================================
     match /sponsors/{sponsorId} {
-      allow read: if isKafalatOfficer() || isAccountant() || isAuditor();
-      allow create, update: if (isKafalatOfficer() || isAccountant()) &&
+      allow read: if isSponsorshipOfficer() || isAccountant() || isAuditor();
+      allow create, update: if (isSponsorshipOfficer() || isAccountant()) &&
         isValidString(request.resource.data.fullName, 2, 120) &&
         isPositiveNumber(request.resource.data.commitmentETB) &&
         request.resource.data.status in ['active', 'paused', 'completed'];
@@ -373,14 +522,14 @@ service cloud.firestore {
     }
 
     match /donors/{donorId} {
-      allow read: if isAccountant() || isKafalatOfficer() || isAuditor();
+      allow read: if isAccountant() || isSponsorshipOfficer() || isAuditor();
       allow create, update: if isAccountant() &&
         isValidString(request.resource.data.fullName, 2, 120);
       allow delete: if false;
     }
 
     match /pledges/{pledgeId} {
-      allow read: if isAccountant() || isKafalatOfficer() || isAuditor();
+      allow read: if isAccountant() || isSponsorshipOfficer() || isAuditor();
       // Public donors may submit pledges; private donor lists remain restricted
       allow create: if (
         isAccountant() ||
@@ -424,7 +573,8 @@ service cloud.firestore {
         isValidString(request.resource.data.guardianName, 2, 120) &&
         isValidString(request.resource.data.guardianPhone, 6, 32) &&
         request.resource.data.consentAccepted == true &&
-        request.resource.data.status in ['submitted', 'under_review', 'accepted', 'waitlisted', 'rejected', 'enrolled'];
+        request.resource.data.status in ['submitted', 'under_review', 'accepted', 'waitlisted', 'rejected', 'enrolled'] &&
+        (!('photoUrl' in request.resource.data) || isValidString(request.resource.data.photoUrl, 0, 760000));
 
       allow update: if isRegistrar() &&
         request.resource.data.status in ['submitted', 'under_review', 'accepted', 'waitlisted', 'rejected', 'enrolled'];
@@ -470,7 +620,37 @@ service cloud.firestore {
       // Opaque >=12-char verification token lookup only; listing forbidden
       allow get: if token.size() >= 12;
       allow list: if false;
-      allow create, update: if isRegistrar();
+      allow create, update: if (isRegistrar() || isExaminer()) &&
+        isValidString(request.resource.data.certificateNo, 3, 64) &&
+        isValidString(request.resource.data.studentInitials, 1, 32) &&
+        request.resource.data.status in ['active', 'revoked'] &&
+        (!('documentType' in request.resource.data) || request.resource.data.documentType in ['certificate', 'transcript']);
+      allow delete: if false;
+    }
+
+    match /archivedReports/{reportId} {
+      allow read: if isRegistrar() || isExaminer() || isAuditor() ||
+        (resource.data.reportType == 'dashboard_snapshot' && (isStaffAny() || isAuditor())) ||
+        (isMuallim() && isAssignedHalaqah(resource.data.get('halaqahId', ''))) ||
+        isLinkedStudent(resource.data.studentId);
+      allow create: if (
+        ((isRegistrar() || isExaminer()) && request.resource.data.reportType in ['certificate', 'transcript']) ||
+        ((isStaffAny() || isAuditor()) && request.resource.data.reportType == 'dashboard_snapshot')
+      ) &&
+        isValidString(request.resource.data.archiveCode, 6, 64) &&
+        isValidString(request.resource.data.title, 2, 200) &&
+        isValidString(request.resource.data.studentId, 1, 128) &&
+        isValidString(request.resource.data.studentName, 2, 140) &&
+        isValidString(request.resource.data.verificationToken, 12, 64) &&
+        request.resource.data.generatedByUid == request.auth.uid &&
+        request.resource.data.status == 'active' &&
+        isValidString(request.resource.data.fileName, 3, 200) &&
+        (!('pdfDataUrl' in request.resource.data) || isValidString(request.resource.data.pdfDataUrl, 0, 550000));
+      allow update: if isManagement() &&
+        request.resource.data.verificationToken == resource.data.verificationToken &&
+        request.resource.data.studentId == resource.data.studentId &&
+        request.resource.data.reportType == resource.data.reportType &&
+        request.resource.data.status in ['active', 'revoked'];
       allow delete: if false;
     }
 
@@ -505,13 +685,308 @@ service cloud.firestore {
     // ===============================================================
     match /settings/{settingId} {
       allow read: if isAuthenticated();
-      allow create, update: if isManagement();
+      allow create, update: if isManagement() &&
+        (!('dashboardNotice' in request.resource.data) || isValidString(request.resource.data.dashboardNotice, 0, 500)) &&
+        (!('activeAcademicYear' in request.resource.data) || isValidString(request.resource.data.activeAcademicYear, 1, 32));
       allow delete: if false;
     }
 
     match /counters/{counterId} {
       allow read, create, update: if isStaffAny();
       allow delete: if false;
+    }
+
+    // ===============================================================
+    // Asset Registration & Inventory System
+    // ===============================================================
+    match /assets/{assetId} {
+      allow read: if isStaffAny() || isAuditor();
+      allow create, update: if (isRegistrar() || isAccountant() || isLibrarian()) &&
+        request.resource.data.assetCode.matches('^AFQ-AST-[0-9]{4}-[0-9]{6}$') &&
+        isValidString(request.resource.data.name, 1, 160) &&
+        request.resource.data.category in ['furniture', 'electronics', 'mushaf_books', 'audio_visual', 'facility', 'stationery', 'other'] &&
+        request.resource.data.condition in ['new', 'good', 'fair', 'needs_repair', 'damaged'] &&
+        request.resource.data.status in ['in_use', 'available', 'maintenance', 'retired'] &&
+        isPositiveNumber(request.resource.data.quantity) &&
+        isPositiveNumber(request.resource.data.unitValueETB) &&
+        isPositiveNumber(request.resource.data.totalValueETB);
+      allow delete: if isManagement();
+    }
+
+    // ===============================================================
+    // Editable General Profile, Photos & Course Materials (Public Read)
+    // ===============================================================
+    match /portalContent/{docId} {
+      allow read: if true;
+      allow create, update: if isRegistrar() &&
+        isValidString(request.resource.data.headlineOm, 1, 200) &&
+        isValidString(request.resource.data.headlineEn, 1, 200) &&
+        (!('overviewMessage' in request.resource.data) || isValidString(request.resource.data.overviewMessage, 0, 2000));
+      allow delete: if false;
+    }
+
+    match /portalPhotos/{photoId} {
+      allow read: if true;
+      allow create, update: if isRegistrar() &&
+        isValidString(request.resource.data.title, 1, 160) &&
+        isValidString(request.resource.data.photoUrl, 10, 450000);
+      allow delete: if isRegistrar();
+    }
+
+    match /courseMaterials/{materialId} {
+      allow read: if true;
+      allow create, update: if isStaffAny() &&
+        isValidString(request.resource.data.title, 1, 180) &&
+        isValidString(request.resource.data.courseName, 1, 140) &&
+        request.resource.data.materialType in ['ppt', 'word', 'pdf', 'book'] &&
+        (!('fileDataUrl' in request.resource.data) || isValidString(request.resource.data.fileDataUrl, 0, 700000));
+      allow delete: if isStaffAny();
+    }
+
+    // ===============================================================
+    // Student A4 Document Image Placeholders
+    // ===============================================================
+    match /studentDocuments/{docId} {
+      allow read: if isRegistrar() || isExaminer() || isAuditor() || isMuallim() || isLinkedStudent(resource.data.studentId);
+      allow create, update: if (isRegistrar() || isExaminer()) &&
+        isValidString(request.resource.data.studentId, 1, 128) &&
+        isValidString(request.resource.data.title, 1, 160) &&
+        request.resource.data.documentType in ['certificate', 'transcript', 'id_card', 'other'] &&
+        isValidString(request.resource.data.imageDataUrl, 10, 700000);
+      allow delete: if isRegistrar() || isExaminer();
+    }
+
+    // ===============================================================
+    // Full Examination System Collections
+    // ===============================================================
+    match /questionBanks/{bankId} {
+      allow read: if isExaminer() || isMuallim() || isAuditor();
+      allow create, update: if (isExaminer() || isMuallim()) &&
+        isValidString(request.resource.data.titleEn, 1, 160) &&
+        isValidString(request.resource.data.subject, 1, 120);
+      allow delete: if isManagement();
+    }
+
+    match /examQuestions/{questionId} {
+      allow read: if isExaminer() || isMuallim() || isAuditor();
+      allow create, update: if (isExaminer() || isMuallim()) &&
+        !('answerKey' in request.resource.data) &&
+        !('correctOptionId' in request.resource.data) &&
+        !('correctOptionIds' in request.resource.data) &&
+        isValidString(request.resource.data.promptEn, 1, 4000) &&
+        request.resource.data.type in ['mcq', 'true_false', 'multi_select', 'numeric', 'short', 'long', 'oral', 'file'] &&
+        request.resource.data.status in ['draft', 'reviewed', 'approved', 'retired'] &&
+        isPositiveNumber(request.resource.data.maxMarks);
+      allow delete: if isExaminer();
+    }
+
+    match /examQuestionKeys/{keyId} {
+      // Strictly separated private answer keys: never readable by students, guardians, or support operators
+      allow read: if isExaminer() || isMuallim();
+      allow create, update: if (isExaminer() || isMuallim()) &&
+        isValidString(request.resource.data.questionId, 1, 128);
+      allow delete: if isExaminer();
+    }
+
+    match /examBlueprints/{blueprintId} {
+      allow read: if isExaminer() || isMuallim() || isRegistrar() || isAuditor() || isSupportOperator();
+      allow create, update: if (isExaminer() || isMuallim()) &&
+        isValidString(request.resource.data.titleEn, 1, 200) &&
+        request.resource.data.status in ['draft', 'scheduled', 'open', 'closed', 'marked', 'released'] &&
+        isPositiveNumber(request.resource.data.totalMarks);
+      allow delete: if isExaminer();
+    }
+
+    match /examProjections/{projectionId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isExaminer() || isMuallim()) &&
+        !('answerKeys' in request.resource.data) &&
+        !('correctOptionId' in request.resource.data) &&
+        isValidString(request.resource.data.examId, 1, 128) &&
+        isValidString(request.resource.data.titleEn, 1, 200) &&
+        request.resource.data.questions is list;
+      allow delete: if isExaminer();
+    }
+
+    match /examAttempts/{attemptId} {
+      allow read: if isExaminer() || isMuallim() || isAuditor() || isSupportOperator() ||
+        resource.data.actorUid == request.auth.uid ||
+        isLinkedStudent(resource.data.studentId);
+
+      allow create: if isAuthenticated() && (
+        isExaminer() ||
+        isMuallim() ||
+        request.resource.data.actorUid == request.auth.uid
+      ) &&
+        isValidString(request.resource.data.examId, 1, 128) &&
+        isValidString(request.resource.data.studentId, 1, 128) &&
+        request.resource.data.mode in ['online', 'offline'] &&
+        request.resource.data.status in ['in_progress', 'submitted', 'synced', 'needs_review', 'marked'];
+
+      allow update: if isAuthenticated() && (
+        isExaminer() ||
+        isMuallim() ||
+        (
+          resource.data.actorUid == request.auth.uid &&
+          resource.data.status == 'in_progress' &&
+          request.resource.data.status in ['in_progress', 'submitted', 'synced', 'needs_review', 'marked']
+        )
+      ) &&
+        request.resource.data.examId == resource.data.examId &&
+        request.resource.data.studentId == resource.data.studentId;
+
+      allow delete: if false;
+    }
+
+    match /examRubrics/{rubricId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isExaminer() || isMuallim()) &&
+        isValidString(request.resource.data.nameEn, 1, 200);
+      allow delete: if isManagement();
+    }
+
+    match /examMarkRevisions/{revisionId} {
+      allow read: if isExaminer() || isMuallim() || isAuditor() || isManagement();
+      allow create: if (isExaminer() || isMuallim()) &&
+        request.resource.data.actorUid == request.auth.uid &&
+        isValidString(request.resource.data.attemptId, 1, 160) &&
+        isValidString(request.resource.data.reason, 1, 400);
+      allow update, delete: if false;
+    }
+
+    match /releasedExamReports/{reportId} {
+      allow read: if isExaminer() || isMuallim() || isRegistrar() || isAuditor() ||
+        (resource.data.released == true && (isLinkedStudent(resource.data.studentId) || isStudentUser()));
+      allow create: if (isExaminer() || isManagement()) &&
+        isValidString(request.resource.data.attemptId, 1, 160) &&
+        isValidString(request.resource.data.verificationCode, 6, 64) &&
+        request.resource.data.released == true;
+      allow update, delete: if false;
+    }
+
+    match /examExportJobs/{jobId} {
+      allow read: if isExaminer() || isMuallim() || isRegistrar() || isAuditor() || isSupportOperator();
+      allow create: if (isExaminer() || isMuallim() || isRegistrar() || isAuditor()) &&
+        request.resource.data.requestedByUid == request.auth.uid &&
+        request.resource.data.format in ['pdf', 'xlsx'];
+      allow update, delete: if false;
+    }
+
+    match /examShareTokens/{tokenId} {
+      // Single-token get allowed for authenticated users holding the unguessable tokenId;
+      // collection listing restricted to authorized staff only.
+      allow get: if isAuthenticated();
+      allow list: if isExaminer() || isMuallim() || isRegistrar() || isAuditor();
+      allow create: if (isExaminer() || isMuallim()) &&
+        isValidString(request.resource.data.token, 8, 128) &&
+        isValidString(request.resource.data.examId, 1, 128) &&
+        isValidString(request.resource.data.studentId, 1, 128) &&
+        isValidString(request.resource.data.studentName, 1, 160) &&
+        isValidString(request.resource.data.expiresAt, 10, 64) &&
+        request.resource.data.used is bool &&
+        request.resource.data.revoked is bool;
+      allow update: if (isExaminer() || isMuallim()) ||
+        (
+          isAuthenticated() &&
+          resource.data.revoked == false &&
+          request.resource.data.used == true &&
+          request.resource.data.examId == resource.data.examId &&
+          request.resource.data.studentId == resource.data.studentId &&
+          request.resource.data.token == resource.data.token &&
+          request.resource.data.expiresAt == resource.data.expiresAt &&
+          request.resource.data.revoked == resource.data.revoked
+        );
+      allow delete: if isExaminer();
+    }
+
+    // ===============================================================
+    // Multi-Tenant SaaS, Parent Engagement, Webhooks & GDPR Logs
+    // ===============================================================
+    match /tenants/{tenantId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isValidId(tenantId) && isManagement() &&
+        isValidString(request.resource.data.tenantId, 2, 64) &&
+        isValidString(request.resource.data.slug, 2, 64) &&
+        isValidString(request.resource.data.name, 2, 160) &&
+        isValidString(request.resource.data.idPrefix, 2, 8) &&
+        request.resource.data.currency in ['ETB', 'USD', 'GBP', 'SAR', 'AED'] &&
+        request.resource.data.calendarEngine in ['Ethiopian + Hijri', 'Gregorian + Hijri'];
+      allow delete: if false;
+
+      match /{subCol}/{docId} {
+        allow read: if isValidId(tenantId) && isValidId(docId) &&
+          subCol in ['students', 'halaqahs', 'invoices', 'payments', 'exams', 'hifzLogs', 'attendance', 'sponsors'] &&
+          (isStaffAny() || isAuditor() || isGuardian());
+        allow create, update: if isValidId(tenantId) && isValidId(docId) &&
+          subCol in ['students', 'halaqahs', 'invoices', 'payments', 'exams', 'hifzLogs', 'attendance', 'sponsors'] &&
+          (isRegistrar() || isAccountant() || isExaminer() || isMuallim() || isSponsorshipOfficer()) &&
+          (tenantId in ['alfurqaan', 'd01', 'd02', 'd03', 'd04', 'd05', 'd06'] || exists(/databases/$(database)/documents/tenants/$(tenantId)));
+        allow delete: if false;
+      }
+    }
+
+    match /absenceExcusals/{excusalId} {
+      allow read: if isStaffAny() || isAuditor() ||
+        resource.data.submittedByUid == request.auth.uid ||
+        isLinkedStudent(resource.data.studentId);
+      allow create: if isValidId(excusalId) && isAuthenticated() &&
+        request.resource.data.submittedByUid == request.auth.uid &&
+        (isStaffAny() || isLinkedStudent(request.resource.data.studentId)) &&
+        isValidString(request.resource.data.studentId, 1, 128) &&
+        isValidString(request.resource.data.date, 8, 20) &&
+        isValidString(request.resource.data.reason, 3, 500) &&
+        request.resource.data.status == 'submitted';
+      allow update: if isValidId(excusalId) && (isRegistrar() || isMuallim()) &&
+        request.resource.data.status in ['submitted', 'approved', 'declined'];
+      allow delete: if false;
+    }
+
+    match /ptcBookings/{bookingId} {
+      allow read: if isStaffAny() || isAuditor() ||
+        resource.data.bookedByUid == request.auth.uid ||
+        isLinkedStudent(resource.data.studentId);
+      allow create: if isValidId(bookingId) && isAuthenticated() &&
+        request.resource.data.bookedByUid == request.auth.uid &&
+        (isStaffAny() || isLinkedStudent(request.resource.data.studentId)) &&
+        isValidString(request.resource.data.studentId, 1, 128) &&
+        isValidString(request.resource.data.muallimName, 2, 120) &&
+        isValidString(request.resource.data.slotLabel, 3, 120) &&
+        request.resource.data.status in ['requested', 'confirmed'];
+      allow update: if isValidId(bookingId) && (isRegistrar() || isMuallim() ||
+        (resource.data.bookedByUid == request.auth.uid && request.resource.data.status == 'cancelled')) &&
+        request.resource.data.status in ['requested', 'confirmed', 'completed', 'cancelled'];
+      allow delete: if false;
+    }
+
+    match /parentTeacherMessages/{messageId} {
+      allow read: if isStaffAny() || isAuditor() ||
+        resource.data.senderUid == request.auth.uid ||
+        isLinkedStudent(resource.data.studentId);
+      allow create: if isValidId(messageId) && isAuthenticated() &&
+        request.resource.data.senderUid == request.auth.uid &&
+        (isStaffAny() || isLinkedStudent(request.resource.data.studentId)) &&
+        isValidString(request.resource.data.studentId, 1, 128) &&
+        isValidString(request.resource.data.message, 1, 1200);
+      allow update, delete: if false;
+    }
+
+    match /webhookConfigs/{webhookId} {
+      allow read: if isManagement() || isAccountant() || isRegistrar() || isAuditor();
+      allow create, update: if isValidId(webhookId) && (isManagement() || isAccountant() || isRegistrar()) &&
+        isValidString(request.resource.data.tenantId, 2, 64) &&
+        isValidString(request.resource.data.url, 8, 300) &&
+        request.resource.data.event in ['student.enrolled', 'payment.completed', 'exam.released'] &&
+        request.resource.data.active is bool;
+      allow delete: if isManagement();
+    }
+
+    match /gdprPrivacyActions/{actionId} {
+      allow read: if isManagement() || isAuditor();
+      allow create: if isValidId(actionId) && (isManagement() || isRegistrar()) &&
+        request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.actionType in ['gdpr_export_json', 'gdpr_right_to_be_forgotten'] &&
+        isValidString(request.resource.data.studentId, 1, 128);
+      allow update, delete: if false;
     }
 
     // ===============================================================

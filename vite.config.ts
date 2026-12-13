@@ -11,13 +11,13 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'favicon.ico'],
+        includeAssets: ['assets/aistudio/loog_6003b99d.jpg', 'icon.svg', 'apple-touch-icon.png', 'favicon.ico'],
         manifest: {
           id: '/',
-          name: 'Al-Furqaan Markaz Management System',
-          short_name: 'Al-Furqaan',
+          name: 'Al-Furqan Full School Management System',
+          short_name: 'Al-Furqan',
           description:
-            'Giddu-Gala Hifzii Qur’aanaa Al-Furqaan — Ultimate Global Markaz Management System',
+            'Giddu-Gala Hifzii Qur’aanaa Al-Furqaan — Integrated Trilingual Full School & Markaz Management System',
           theme_color: '#145A32',
           background_color: '#F3F7F4',
           display: 'standalone',
@@ -26,29 +26,23 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/assets/aistudio/loog_6003b99d.jpg',
               sizes: '192x192',
-              type: 'image/png',
+              type: 'image/jpeg',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/assets/aistudio/loog_6003b99d.jpg',
               sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
+              type: 'image/jpeg',
+              purpose: 'any maskable',
             },
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          navigateFallbackDenylist: [/^\/api/],
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,svg,woff2}'],
+          navigateFallbackDenylist: [/^\/api/, /^\/__/],
+          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         },
         devOptions: {
           enabled: true,
@@ -58,13 +52,21 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(process.cwd(), '.'),
       },
     },
     server: {
+      host: '0.0.0.0',
+      port: Number(process.env.PORT) || 3000,
+      allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+    },
+    preview: {
+      host: '0.0.0.0',
+      port: Number(process.env.PORT) || 3000,
+      allowedHosts: true as const,
     },
   };
 });

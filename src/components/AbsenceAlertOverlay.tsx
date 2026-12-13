@@ -5,7 +5,7 @@ import {
   BrowserPushPermission,
 } from '../lib/attendanceMonitorService.ts';
 import { t } from '../shared/i18n.ts';
-import { MarkazLanguage, NavSectionId } from '../shared/types.ts';
+import type { LegacyNavSectionId, MarkazLanguage } from '../shared/types.ts';
 
 interface AbsenceAlertOverlayProps {
   lang: MarkazLanguage;
@@ -14,7 +14,7 @@ interface AbsenceAlertOverlayProps {
   canViewAttendance: boolean;
   onDismiss: (id: string) => void;
   onClearAll: () => void;
-  onNavigate: (tab: NavSectionId) => void;
+  onNavigate: (tab: LegacyNavSectionId) => void;
   onEnablePush: () => void;
 }
 
